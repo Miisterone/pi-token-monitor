@@ -2,7 +2,7 @@
   "name": "pi-token-monitor",
   "displayName": "Pi Token Monitor",
   "description": "Consommation de tokens par prompt pour l'agent Pi",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "Joris Pader",
   "publisher": "jorispader",
   "license": "MIT",
