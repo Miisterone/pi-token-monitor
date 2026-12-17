@@ -23,6 +23,7 @@ Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rie
 | | |
 | --- | --- |
 | **Tableau de bord** | Tokens par prompt (entrée, cache, sortie, total), taux de cache, nombre d'appels au modèle et d'outils, filtres par période, projet et modèle. |
+| **Repérage du gaspillage** | Les prompts qui gaspillent des tokens sont signalés, avec la cause et une piste pour l'éviter. |
 | **Détail d'un prompt** | Ce que le modèle a relu à chaque appel, résultats d'outils les plus lourds, compactions, changements de modèle, coût. |
 | **Requêtes brutes** | Avec le [provider logger](#tools-tools), requêtes et réponses du provider visibles dans le détail. |
 | **Barre d'état** | Tokens de la session en cours et du jour. Un clic ouvre le tableau de bord. |
@@ -152,7 +153,7 @@ Ouvrez-le par un clic sur la barre d'état ou via la commande **Pi Token Monitor
 
 - **Période** : Aujourd'hui, 7 jours, 30 jours, Tout.
 - **Filtres** : projet et modèle.
-- **Tri** : plus récents ou plus lourds.
+- **Tri** : plus récents, plus lourds, ou seulement les prompts signalés.
 - **Graphique** : un bâton par prompt (tokens nouveaux / relus depuis le cache). Le plus lourd est en orange. Un clic ouvre le détail.
 
 Colonnes du tableau :
@@ -167,12 +168,26 @@ Colonnes du tableau :
 | Sortie | Tokens écrits par le modèle |
 | Total | Somme des trois |
 
+### Repérage du gaspillage
+
+Sous le texte d'un prompt, des étiquettes orange signalent les gaspillages. Le survol d'une étiquette donne l'explication, reprise dans la section **Points d'attention** du détail.
+
+| Étiquette | Signalé quand |
+| --- | --- |
+| Résultat lourd | Un résultat d'outil d'au moins 4 000 tokens a été relu par les appels suivants |
+| Compaction | Pi a dû résumer l'historique pendant le prompt |
+| Réponse coupée | Une réponse a atteint la limite de sortie du modèle |
+| Erreurs d'outils | Au moins 3 appels d'outils en erreur |
+| Beaucoup d'appels | Au moins 20 appels au modèle |
+| Cache peu utilisé | Taux de cache sous 50 % sur au moins 3 appels |
+
 ### Détail d'un prompt
 
 Bouton **Voir plus** ou clic sur un bâton du graphique.
 
 ![Détail d'un prompt](docs/detail.png)
 
+- **Points d'attention** : les gaspillages repérés sur ce prompt, avec leur explication.
 - **Ce que le modèle a relu à chaque appel** : Pi renvoie toute la conversation à chaque appel. Les barres montrent la part déjà lue et la part nouvelle. Les hachures signalent une compaction (historique résumé par Pi).
 - **Résultats d'outils les plus lourds** : ceux qui gonflent le contexte des appels suivants.
 - **Déroulé** : vue *Lisible* ou *Technique* (tokens, timing, contenu de la réponse, appels d'outils). Avec le provider logger, la requête JSON complète et la réponse brute sont consultables.

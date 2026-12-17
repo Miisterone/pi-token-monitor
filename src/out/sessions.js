@@ -263,6 +263,11 @@ class SessionStore {
                 state.project = projectName(entry.cwd);
             return;
         }
+        if (entry.type === "compaction") {
+            if (state.current)
+                state.current.compactions += 1;
+            return;
+        }
         if (entry.type !== "message")
             return;
         const message = entry.message;
@@ -289,7 +294,25 @@ class SessionStore {
                 cacheWrite: 0,
                 total: 0,
                 cost: 0,
+                maxResultTokens: 0,
+                maxResultTool: "",
+                maxResultCall: 0,
+                compactions: 0,
+                truncated: 0,
+                toolErrors: 0,
             };
+            return;
+        }
+        if (message.role === "toolResult" && state.current) {
+            const prompt = state.current;
+            const tokens = Math.round(textOf(message.content).length / 4);
+            if (message.isError === true)
+                prompt.toolErrors += 1;
+            if (tokens > prompt.maxResultTokens) {
+                prompt.maxResultTokens = tokens;
+                prompt.maxResultTool = typeof message.toolName === "string" ? message.toolName : "";
+                prompt.maxResultCall = prompt.calls;
+            }
             return;
         }
         if (message.role !== "assistant" || !state.current)
@@ -310,6 +333,8 @@ class SessionStore {
         prompt.cacheWrite += cacheWrite;
         prompt.total += total;
         prompt.cost += cost;
+        if (message.stopReason === "length")
+            prompt.truncated += 1;
         if (typeof message.model === "string")
             prompt.model = message.model;
     }

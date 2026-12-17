@@ -62,6 +62,63 @@
 
   const LOW_CACHE = 0.5;
 
+  // Seuils du repérage du gaspillage.
+  const WASTE = { result: 4000, calls: 20, errors: 3, cacheCalls: 3 };
+
+  // Signes de gaspillage d'un prompt : libellé court pour le tableau, explication pour le détail.
+  function issues(p) {
+    const out = [];
+    const rereads = (p.calls || 0) - (p.maxResultCall || 0);
+    if (p.maxResultTokens >= WASTE.result && rereads > 0) {
+      out.push({
+        short: "Résultat lourd",
+        long:
+          "Un résultat de l'outil " + (p.maxResultTool || "?") + " d'environ " + fmt.format(p.maxResultTokens) + " tokens a été relu par " +
+          plural(rereads, "appel suivant", "appels suivants") + ", soit ~" + compact(p.maxResultTokens * rereads) +
+          " tokens. Lire une partie du fichier ou filtrer la sortie de la commande éviterait ce poids.",
+      });
+    }
+    if (p.compactions) {
+      out.push({
+        short: "Compaction",
+        long:
+          "La conversation est devenue trop longue et Pi l'a résumée" + (p.compactions > 1 ? " " + p.compactions + " fois" : "") +
+          " pendant ce prompt. Le modèle perd les détails anciens : une nouvelle session repartirait d'un contexte propre.",
+      });
+    }
+    if (p.truncated) {
+      out.push({
+        short: "Réponse coupée",
+        long: plural(p.truncated, "réponse coupée", "réponses coupées") + " par la limite de sortie du modèle : le travail interrompu a dû être refait.",
+      });
+    }
+    if (p.toolErrors >= WASTE.errors) {
+      out.push({
+        short: "Erreurs d'outils",
+        long: plural(p.toolErrors, "appel d'outil en erreur", "appels d'outils en erreur") + " : chaque erreur est renvoyée au modèle, qui réessaie.",
+      });
+    }
+    if (p.calls >= WASTE.calls) {
+      out.push({
+        short: "Beaucoup d'appels",
+        long: plural(p.calls, "appel", "appels") + " au modèle, qui relit toute la conversation à chacun. Un prompt plus précis, ou découpé en étapes, en demande moins.",
+      });
+    }
+    const rate = cacheRate(p);
+    if (p.calls >= WASTE.cacheCalls && rate !== null && rate < LOW_CACHE) {
+      out.push({
+        short: "Cache peu utilisé",
+        long: "Seulement " + pct(rate) + " du contexte a été relu depuis le cache : le provider a retraité presque toute la conversation à chaque appel.",
+      });
+    }
+    return out;
+  }
+
+  function flags(p) {
+    const list = issues(p);
+    return list.length ? '<div class="flags">' + list.map((i) => '<span class="flag" title="' + esc(i.long) + '">' + esc(i.short) + "</span>").join("") + "</div>" : "";
+  }
+
   function pct(rate) {
     return rate === null ? "—" : Math.round(rate * 100) + " %";
   }
@@ -165,7 +222,7 @@
       '<select data-filter="project" aria-label="Projet">' + options(projects, state.project, "Tous les projets") + "</select>" +
       '<select data-filter="model" aria-label="Modèle">' + options(models, state.model, "Tous les modèles") + "</select>" +
       '<span class="spacer"></span>' +
-      tabs("sort", [["recent", "Plus récents"], ["total", "Plus lourds"]], state.sort) +
+      tabs("sort", [["recent", "Plus récents"], ["total", "Plus lourds"], ["flagged", "Signalés"]], state.sort) +
       "</div>";
 
     if (list.length === 0) {
@@ -179,6 +236,7 @@
     const biggest = list.slice(-120).reduce((a, b) => (b.total > a.total ? b : a));
     const heaviest = ribbonHeaviest(list);
     const rate = cacheRate(list);
+    const flagged = list.filter((p) => issues(p).length).length;
 
     html +=
       '<p class="lead">' + PERIOD_PHRASE[state.period] + ", " + plural(list.length, "prompt a", "prompts ont") +
@@ -189,11 +247,16 @@
         ? "Aucun contexte envoyé au modèle sur cette période."
         : "Taux de cache : <strong>" + pct(rate) + "</strong> du contexte envoyé au modèle a été relu depuis le cache" +
           (rate < LOW_CACHE ? ", c'est peu : le provider réutilise mal le début de la conversation." : ".")) +
+      (flagged ? " " + plural(flagged, "prompt présente", "prompts présentent") + ' un signe de gaspillage, <button class="link" data-sort="flagged">voir lesquels</button>.' : "") +
       "</p>";
 
     html += ribbon(null);
 
-    const rows = (state.sort === "total" ? [...list].sort((a, b) => b.total - a.total) : [...list].reverse()).slice(0, 300);
+    let rows;
+    if (state.sort === "total") rows = [...list].sort((a, b) => b.total - a.total);
+    else if (state.sort === "flagged") rows = list.filter((p) => issues(p).length).sort((a, b) => b.total - a.total);
+    else rows = [...list].reverse();
+    rows = rows.slice(0, 300);
     html +=
       '<div class="table-wrap"><table><thead><tr>' +
       "<th>Heure</th><th>Prompt</th>" +
@@ -211,7 +274,7 @@
             "<tr" + (heaviest.has(p.id) ? ' class="heavy"' : "") + ">" +
             '<td class="when">' + when(p.timestamp) + "</td>" +
             '<td class="what"><div class="text" title="' + esc(p.text) + '">' + esc(p.text || "sans texte") + "</div>" +
-            '<div class="meta">' + esc(p.project) + (p.model ? ", " + esc(p.model) : "") + "</div></td>" +
+            '<div class="meta">' + esc(p.project) + (p.model ? ", " + esc(p.model) : "") + "</div>" + flags(p) + "</td>" +
             '<td class="num" data-label="Appels">' + p.calls + "</td>" +
             '<td class="num hide-sm">' + p.toolCalls + "</td>" +
             '<td class="num" data-label="Entrée">' + fmt.format(p.input) + "</td>" +
@@ -223,7 +286,8 @@
             "</tr>",
         )
         .join("") +
-      "</tbody></table></div>";
+      "</tbody></table></div>" +
+      (state.sort === "flagged" && !rows.length ? '<p class="empty">Aucun signe de gaspillage sur cette période.</p>' : "");
 
     app.innerHTML = html;
   }
@@ -276,6 +340,13 @@
             '<ol class="notice-steps"><li>Installez le logger dans Pi.</li><li>Relancez Pi.</li><li>Les prochains prompts afficheront leurs requêtes ici.</li></ol>' +
             '<button class="ghost" data-action="install">Installer le logger</button>') +
         '<p class="notice-path">Fichier de log : <code>' + esc(d.providerLog.file) + "</code></p></div>";
+    }
+
+    const found = issues(p);
+    if (found.length) {
+      html +=
+        "<section><h2>Points d'attention</h2>" +
+        '<ul class="issues">' + found.map((i) => '<li><span class="flag">' + esc(i.short) + "</span>" + esc(i.long) + "</li>").join("") + "</ul></section>";
     }
 
     if (calls.length) {
@@ -616,6 +687,10 @@
       const next = NEXT_THEME[theme()];
       document.documentElement.dataset.theme = next;
       vscode.postMessage({ type: "setTheme", theme: next });
+      return render();
+    }
+    if (target.dataset.sort) {
+      state.sort = target.dataset.sort;
       return render();
     }
     if (target.dataset.action === "install") return vscode.postMessage({ type: "installLogger" });

@@ -51,6 +51,40 @@ test("agrège les tokens par prompt", async () => {
   }
 });
 
+test("repère le plus gros résultat d'outil, les compactions, réponses coupées et erreurs", async () => {
+  const { root, sessions, file } = fixture();
+  const result = (id, toolName, text, isError = false) =>
+    line({ type: "message", id, message: { role: "toolResult", toolCallId: id, toolName, content: text, isError } });
+  try {
+    writeFileSync(
+      file,
+      header +
+        user("u1", "lourd", 1000) +
+        assistant("a1", 1001, { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 }) +
+        result("r1", "read", "x".repeat(40000)) +
+        result("r2", "bash", "petit", true) +
+        line({ type: "compaction", tokensBefore: 99 }) +
+        assistant("a2", 1002, { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }) +
+        line({ type: "message", id: "a3", message: { role: "assistant", model: "m", timestamp: 1003, stopReason: "length", usage: {}, content: [] } }) +
+        user("u2", "léger", 2000),
+    );
+    const store = new SessionStore([sessions]);
+    await store.refresh();
+    const [p1, p2] = store.prompts();
+    assert.equal(p1.maxResultTokens, 10000);
+    assert.equal(p1.maxResultTool, "read");
+    assert.equal(p1.maxResultCall, 1);
+    assert.equal(p1.calls - p1.maxResultCall, 2);
+    assert.equal(p1.compactions, 1);
+    assert.equal(p1.truncated, 1);
+    assert.equal(p1.toolErrors, 1);
+    assert.equal(p2.maxResultTokens, 0);
+    assert.equal(p2.compactions, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("un caractère UTF-8 coupé entre deux lectures reste intact", async () => {
   const { root, sessions, file } = fixture();
   try {

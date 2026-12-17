@@ -221,6 +221,14 @@ td.what .meta { font-size: 12px; color: var(--muted); overflow: hidden; text-ove
 td.total { color: var(--ink); font-weight: 600; }
 td.rate.low { color: var(--heavy); }
 
+/* Signes de gaspillage */
+.flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.flag { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 8px; border-radius: 999px; background: var(--heavy-wash); color: var(--heavy); border: 1px solid color-mix(in srgb, var(--heavy) 35%, var(--paper)); white-space: nowrap; }
+.issues { list-style: none; margin: 0; padding: 0; }
+.issues li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.issues .flag { margin-right: 8px; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; }
+
 .more {
   background: none;
   border: 1px solid var(--rule);

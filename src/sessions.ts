@@ -19,6 +19,15 @@ export interface PromptStat {
   cacheWrite: number;
   total: number;
   cost: number;
+  /** Plus gros résultat d'outil du prompt, en tokens estimés (caractères / 4). */
+  maxResultTokens: number;
+  maxResultTool: string;
+  /** Nombre d'appels au modèle faits avant ce résultat : les suivants l'ont relu. */
+  maxResultCall: number;
+  compactions: number;
+  /** Réponses coupées par la limite de sortie (stopReason "length"). */
+  truncated: number;
+  toolErrors: number;
 }
 
 interface FileState {
@@ -247,6 +256,10 @@ export class SessionStore {
       if (typeof entry.cwd === "string") state.project = projectName(entry.cwd);
       return;
     }
+    if (entry.type === "compaction") {
+      if (state.current) state.current.compactions += 1;
+      return;
+    }
     if (entry.type !== "message") return;
 
     const message = entry.message as Record<string, unknown> | undefined;
@@ -272,7 +285,25 @@ export class SessionStore {
         cacheWrite: 0,
         total: 0,
         cost: 0,
+        maxResultTokens: 0,
+        maxResultTool: "",
+        maxResultCall: 0,
+        compactions: 0,
+        truncated: 0,
+        toolErrors: 0,
       };
+      return;
+    }
+
+    if (message.role === "toolResult" && state.current) {
+      const prompt = state.current;
+      const tokens = Math.round(textOf(message.content).length / 4);
+      if (message.isError === true) prompt.toolErrors += 1;
+      if (tokens > prompt.maxResultTokens) {
+        prompt.maxResultTokens = tokens;
+        prompt.maxResultTool = typeof message.toolName === "string" ? message.toolName : "";
+        prompt.maxResultCall = prompt.calls;
+      }
       return;
     }
 
@@ -294,6 +325,7 @@ export class SessionStore {
     prompt.cacheWrite += cacheWrite;
     prompt.total += total;
     prompt.cost += cost;
+    if (message.stopReason === "length") prompt.truncated += 1;
     if (typeof message.model === "string") prompt.model = message.model;
   }
 }
