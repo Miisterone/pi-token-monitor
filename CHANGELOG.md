@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.7.0...v0.8.0) (2026-12-17)
+
+
+### Features
+
+* add a daily trend view ([b606e39](https://github.com/Miisterone/pi-token-monitor/commit/b606e39b114af907aff87716a9146e3376f848d2))
+
 ## [0.7.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
