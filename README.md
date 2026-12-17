@@ -122,6 +122,22 @@ Arborescence attendue :
 
 ## Installer l'extension
 
+### En une commande
+
+Télécharge la dernière release et l'installe (nécessite la commande `code` dans le PATH, aucun compte GitHub requis) :
+
+```bash
+# Linux / macOS / WSL
+curl -fsSL -o /tmp/pi-token-monitor.vsix https://github.com/Miisterone/pi-token-monitor/releases/latest/download/pi-token-monitor.vsix && code --install-extension /tmp/pi-token-monitor.vsix --force
+```
+
+```powershell
+# Windows (PowerShell)
+curl.exe -fsSL -o "$env:TEMP\pi-token-monitor.vsix" https://github.com/Miisterone/pi-token-monitor/releases/latest/download/pi-token-monitor.vsix; code --install-extension "$env:TEMP\pi-token-monitor.vsix" --force
+```
+
+Rechargez ensuite VS Code : palette de commandes (`Ctrl+Shift+P`) → **Developer: Reload Window**.
+
 ### Depuis les sources
 
 ```bash
@@ -141,7 +157,7 @@ Rechargez ensuite VS Code : palette de commandes (`Ctrl+Shift+P`) → **Develope
 
 L'extension n'est pas publiée sur le Marketplace : le bouton **Auto Update** de VS Code n'a donc pas d'effet sur elle.
 À la place, elle vérifie une fois par jour les [releases GitHub](https://github.com/Miisterone/pi-token-monitor/releases) et propose d'installer la nouvelle version (**Mettre à jour**, puis **Recharger**).
-Commande pour vérifier tout de suite : **Pi Token Monitor : rechercher une mise à jour**. Pour désactiver : `piTokenMonitor.checkForUpdates` à `false`.
+Pour vérifier tout de suite : **Réglages** → **Rechercher une mise à jour** dans le tableau de bord, ou la commande **Pi Token Monitor : rechercher une mise à jour**. Pour désactiver : `piTokenMonitor.checkForUpdates` à `false`.
 
 > **WSL** : si Pi tourne dans WSL et VS Code sous Windows, l'extension détecte automatiquement les sessions côté WSL. Sinon, renseignez `piTokenMonitor.sessionsPath`.
 

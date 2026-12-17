@@ -51,7 +51,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run package
+      # The unversioned copy gives a stable link to the latest version:
+      # https://github.com/<owner>/pi-token-monitor/releases/latest/download/pi-token-monitor.vsix
       - name: Attach .vsix to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" pi-token-monitor-*.vsix --clobber
+        run: |
+          cp pi-token-monitor-*.vsix pi-token-monitor.vsix
+          gh release upload "${{ needs.release-please.outputs.tag_name }}" pi-token-monitor-*.vsix pi-token-monitor.vsix --clobber
