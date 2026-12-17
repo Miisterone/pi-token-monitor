@@ -13,3 +13,6 @@ test/**
 skills/**
 tools/**
 !tools/provider-logger.ts
+.github/**
+release-please-config.json
+.release-please-manifest.json
