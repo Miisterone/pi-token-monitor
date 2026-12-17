@@ -12,11 +12,26 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      release_created: ${{ steps.release.outputs.release_created || steps.release_after_merge.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name || steps.release_after_merge.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Merge the release PR right away. A merge made with GITHUB_TOKEN does not
+      # trigger a new workflow run, so release-please runs again below to tag it.
+      - name: Auto-merge the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge "${{ fromJSON(steps.release.outputs.pr).number }}" --repo "${{ github.repository }}" --squash --delete-branch
+
+      - uses: googleapis/release-please-action@v4
+        id: release_after_merge
+        if: steps.release.outputs.prs_created == 'true'
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -27,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
