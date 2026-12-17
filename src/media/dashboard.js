@@ -980,6 +980,62 @@
     vscode.postMessage({ type: "detail", id: state.requestId, file: p.sessionFile, entryId: p.entryId, sessionId: p.sessionId });
   }
 
+  // Toasts : hors de #app pour survivre aux re-rendus. Un toast de même id remplace le précédent.
+  const toastRegion = document.createElement("div");
+  toastRegion.className = "toasts";
+  toastRegion.setAttribute("role", "status");
+  toastRegion.setAttribute("aria-live", "polite");
+  document.body.appendChild(toastRegion);
+  const TOAST_MS = 5000;
+  const TOAST_ICON = { info: "i", success: "✓", error: "!" };
+
+  function closeToast(el) {
+    clearTimeout(el._timer);
+    el.classList.add("leaving");
+    setTimeout(() => el.remove(), 160);
+  }
+
+  function armToast(el) {
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => closeToast(el), TOAST_MS);
+  }
+
+  function showToast(t) {
+    const old = toastRegion.querySelector('[data-toast-id="' + CSS.escape(t.id) + '"]');
+    const el = document.createElement("div");
+    el.className = "toast " + (TOAST_ICON[t.kind] ? t.kind : "info");
+    el.dataset.toastId = t.id;
+    if (t.kind === "error") el.setAttribute("role", "alert");
+    el.innerHTML =
+      '<span class="toast-icon" aria-hidden="true">' + (t.busy ? '<span class="spinner"></span>' : TOAST_ICON[t.kind] || "i") + "</span>" +
+      '<div class="toast-body"><p>' + esc(t.text) + "</p>" +
+      (t.actions && t.actions.length
+        ? '<div class="toast-actions">' + t.actions.map((a) => '<button data-toast-action="' + esc(a.id) + '">' + esc(a.label) + "</button>").join("") + "</div>"
+        : "") +
+      "</div>" +
+      '<button class="toast-close" aria-label="Fermer" title="Fermer">×</button>';
+    if (old) old.replaceWith(el);
+    else toastRegion.appendChild(el);
+    // Fermeture auto après 5 s, sauf opération en cours ou choix attendu. Le survol suspend le délai.
+    if (!t.busy && !(t.actions && t.actions.length)) {
+      armToast(el);
+      el.addEventListener("mouseenter", () => clearTimeout(el._timer));
+      el.addEventListener("mouseleave", () => armToast(el));
+    }
+  }
+
+  toastRegion.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    const el = button.closest(".toast");
+    if (button.classList.contains("toast-close")) return closeToast(el);
+    if (button.dataset.toastAction) {
+      vscode.postMessage({ type: "toastAction", action: button.dataset.toastAction });
+      // « Voir les changements » laisse le choix ouvert ; les autres actions seront suivies d'un nouveau toast.
+      if (button.dataset.toastAction !== "changes") closeToast(el);
+    }
+  });
+
   app.addEventListener("click", (e) => {
     const target = e.target.closest("button");
     if (!target) return;
@@ -1106,6 +1162,7 @@
         }
       }
     }
+    if (msg.type === "toast" && msg.toast && typeof msg.toast.text === "string") showToast(msg.toast);
     if (msg.type === "settings") {
       state.settings = { ...state.settings, ...msg.settings };
       if (state.menuOpen) render();

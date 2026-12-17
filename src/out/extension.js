@@ -114,6 +114,68 @@ function pushSettings() {
     const cfg = vscode.workspace.getConfiguration("piTokenMonitor");
     panel?.webview.postMessage({ type: "settings", settings: { checkForUpdates: cfg.get("checkForUpdates", true) } });
 }
+/**
+ * Affiche un toast dans le tableau de bord. Un toast de même `id` remplace le précédent.
+ * Il se ferme seul après 5 s, sauf s'il propose des actions ou signale une opération en cours.
+ */
+function toast(id, kind, text, options = {}) {
+    panel?.webview.postMessage({ type: "toast", toast: { id, kind, text, actions: options.actions ?? [], busy: !!options.busy } });
+}
+// Release proposée par le dernier toast de mise à jour, utilisée par ses boutons.
+let offeredRelease;
+let updateBusy = false;
+async function checkUpdateFromPanel(context) {
+    if (updateBusy)
+        return;
+    updateBusy = true;
+    try {
+        toast("update", "info", "Recherche d'une mise à jour…", { busy: true });
+        const result = await (0, updater_1.findUpdate)(context);
+        if (result.status === "available") {
+            offeredRelease = result.release;
+            toast("update", "info", (0, updater_1.updateMessage)(result), {
+                actions: [
+                    { id: "install", label: "Mettre à jour" },
+                    { id: "changes", label: "Voir les changements" },
+                ],
+            });
+        }
+        else {
+            toast("update", result.status === "error" ? "error" : "success", (0, updater_1.updateMessage)(result));
+        }
+    }
+    finally {
+        updateBusy = false;
+    }
+}
+async function installFromPanel(context, release) {
+    if (updateBusy)
+        return;
+    updateBusy = true;
+    try {
+        toast("update", "info", `Installation de la version ${release.version}…`, { busy: true });
+        await (0, updater_1.installUpdate)(context, release);
+        toast("update", "success", `Version ${release.version} installée. Recharge la fenêtre pour l'utiliser.`, {
+            actions: [{ id: "reload", label: "Recharger" }],
+        });
+    }
+    catch (error) {
+        toast("update", "error", `Installation impossible : ${error.message}`, {
+            actions: [{ id: "changes", label: "Ouvrir la release" }],
+        });
+    }
+    finally {
+        updateBusy = false;
+    }
+}
+function onToastAction(context, action) {
+    if (action === "install" && offeredRelease)
+        void installFromPanel(context, offeredRelease);
+    if (action === "changes" && offeredRelease)
+        void vscode.env.openExternal(vscode.Uri.parse(offeredRelease.pageUrl));
+    if (action === "reload")
+        void vscode.commands.executeCommand("workbench.action.reloadWindow");
+}
 function pushToPanel(prompts) {
     if (!panel)
         return;
@@ -282,7 +344,9 @@ function openPanel(context) {
             pushSettings();
         }
         if (message.type === "checkForUpdates")
-            void (0, updater_1.checkForUpdate)(context, true);
+            void checkUpdateFromPanel(context);
+        if (message.type === "toastAction")
+            onToastAction(context, message.action);
         if (message.type === "setSetting" && PANEL_SETTINGS.includes(message.key) && typeof message.value === "boolean") {
             Promise.resolve(vscode.workspace.getConfiguration("piTokenMonitor").update(message.key, message.value, vscode.ConfigurationTarget.Global)).catch((error) => console.error(`[pi-token-monitor] réglage ${message.key} :`, error));
         }

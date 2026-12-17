@@ -7,7 +7,8 @@ import { providerLogFile, readProviderCalls, readRaw } from "./provider";
 import { candidateSessionDirs, PromptStat, SessionStore } from "./sessions";
 import { readPromptDetail } from "./detail";
 import { dashboardHtml } from "./view";
-import { checkForUpdate } from "./updater";
+import { checkForUpdate, findUpdate, installUpdate, updateMessage } from "./updater";
+import { Release } from "./release";
 
 let store: SessionStore;
 let statusItem: vscode.StatusBarItem;
@@ -90,6 +91,72 @@ const PANEL_SETTINGS = ["checkForUpdates"] as const;
 function pushSettings(): void {
   const cfg = vscode.workspace.getConfiguration("piTokenMonitor");
   panel?.webview.postMessage({ type: "settings", settings: { checkForUpdates: cfg.get<boolean>("checkForUpdates", true) } });
+}
+
+type ToastKind = "info" | "success" | "error";
+
+interface ToastOptions {
+  actions?: { id: string; label: string }[];
+  /** Opération en cours : le toast reste affiché jusqu'au toast suivant de même id. */
+  busy?: boolean;
+}
+
+/**
+ * Affiche un toast dans le tableau de bord. Un toast de même `id` remplace le précédent.
+ * Il se ferme seul après 5 s, sauf s'il propose des actions ou signale une opération en cours.
+ */
+function toast(id: string, kind: ToastKind, text: string, options: ToastOptions = {}): void {
+  panel?.webview.postMessage({ type: "toast", toast: { id, kind, text, actions: options.actions ?? [], busy: !!options.busy } });
+}
+
+// Release proposée par le dernier toast de mise à jour, utilisée par ses boutons.
+let offeredRelease: Release | undefined;
+let updateBusy = false;
+
+async function checkUpdateFromPanel(context: vscode.ExtensionContext): Promise<void> {
+  if (updateBusy) return;
+  updateBusy = true;
+  try {
+    toast("update", "info", "Recherche d'une mise à jour…", { busy: true });
+    const result = await findUpdate(context);
+    if (result.status === "available") {
+      offeredRelease = result.release;
+      toast("update", "info", updateMessage(result), {
+        actions: [
+          { id: "install", label: "Mettre à jour" },
+          { id: "changes", label: "Voir les changements" },
+        ],
+      });
+    } else {
+      toast("update", result.status === "error" ? "error" : "success", updateMessage(result));
+    }
+  } finally {
+    updateBusy = false;
+  }
+}
+
+async function installFromPanel(context: vscode.ExtensionContext, release: Release): Promise<void> {
+  if (updateBusy) return;
+  updateBusy = true;
+  try {
+    toast("update", "info", `Installation de la version ${release.version}…`, { busy: true });
+    await installUpdate(context, release);
+    toast("update", "success", `Version ${release.version} installée. Recharge la fenêtre pour l'utiliser.`, {
+      actions: [{ id: "reload", label: "Recharger" }],
+    });
+  } catch (error) {
+    toast("update", "error", `Installation impossible : ${(error as Error).message}`, {
+      actions: [{ id: "changes", label: "Ouvrir la release" }],
+    });
+  } finally {
+    updateBusy = false;
+  }
+}
+
+function onToastAction(context: vscode.ExtensionContext, action: unknown): void {
+  if (action === "install" && offeredRelease) void installFromPanel(context, offeredRelease);
+  if (action === "changes" && offeredRelease) void vscode.env.openExternal(vscode.Uri.parse(offeredRelease.pageUrl));
+  if (action === "reload") void vscode.commands.executeCommand("workbench.action.reloadWindow");
 }
 
 function pushToPanel(prompts: PromptStat[]): void {
@@ -272,7 +339,8 @@ function openPanel(context: vscode.ExtensionContext): void {
         pushToPanel(store.prompts());
         pushSettings();
       }
-      if (message.type === "checkForUpdates") void checkForUpdate(context, true);
+      if (message.type === "checkForUpdates") void checkUpdateFromPanel(context);
+      if (message.type === "toastAction") onToastAction(context, message.action);
       if (message.type === "setSetting" && PANEL_SETTINGS.includes(message.key) && typeof message.value === "boolean") {
         Promise.resolve(
           vscode.workspace.getConfiguration("piTokenMonitor").update(message.key, message.value, vscode.ConfigurationTarget.Global),
