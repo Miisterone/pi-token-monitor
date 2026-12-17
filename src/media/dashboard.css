@@ -231,6 +231,7 @@ td.rate.low { color: var(--heavy); }
 .meter { display: block; width: 90px; height: 8px; margin-top: 6px; background: var(--wash); border-radius: 2px; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--slate); }
 tr.heavy .meter i { background: var(--heavy); }
+.share { display: block; font-size: 11px; color: var(--muted); }
 
 /* Signes de gaspillage */
 .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }

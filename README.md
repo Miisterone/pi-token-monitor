@@ -25,6 +25,7 @@ Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rie
 | **Tableau de bord** | Tokens par prompt (entrée, cache, sortie, total), taux de cache, nombre d'appels au modèle et d'outils, filtres par période, projet et modèle. |
 | **Vue par session** | Une ligne par session Pi : prompts, appels, taux de cache, total. Un clic filtre les prompts de la session. |
 | **Tendance par jour** | Graphique et tableau des tokens par jour, jour le plus chargé, hausse ou baisse sur la période. |
+| **Comparaison des modèles** | Tokens, appels et sortie moyens par prompt, taux de cache et part de prompts signalés pour chaque modèle. |
 | **Repérage du gaspillage** | Les prompts qui gaspillent des tokens sont signalés, avec la cause et une piste pour l'éviter. |
 | **Détail d'un prompt** | Ce que le modèle a relu à chaque appel, résultats d'outils les plus lourds, compactions, changements de modèle, coût. |
 | **Requêtes brutes** | Avec le [provider logger](#tools-tools), requêtes et réponses du provider visibles dans le détail. |
@@ -153,7 +154,7 @@ Le survol montre le dernier prompt et le taux de cache de la session et du jour.
 
 Ouvrez-le par un clic sur la barre d'état ou via la commande **Pi Token Monitor : ouvrir le tableau de bord**.
 
-- **Vue** : Prompts, Sessions ou Jours.
+- **Vue** : Prompts, Sessions, Jours ou Modèles.
 - **Période** : Aujourd'hui, 7 jours, 30 jours, Tout.
 - **Filtres** : projet et modèle.
 - **Tri** : plus récents, plus lourds, ou seulement les prompts signalés.
@@ -181,6 +182,13 @@ L'onglet **Sessions** regroupe les prompts par session Pi, de la plus récente �
 L'onglet **Jours** montre un bâton par jour de la période, jours sans prompt compris (le plus chargé est en orange), puis un tableau des jours actifs : prompts, appels, entrée, sortie, taux de cache, total et prompts signalés.
 La phrase d'introduction compare la consommation de la seconde moitié de la période à celle de la première.
 Un clic sur un bâton ou sur **Voir les prompts** revient à la liste, filtrée sur ce jour.
+
+### Comparaison des modèles
+
+L'onglet **Modèles** compare les modèles utilisés sur la période et le projet choisis. Il ignore le filtre Modèle.
+Pour chaque modèle : nombre de prompts, tokens moyens par prompt, appels et sortie moyens par prompt, taux de cache, part des prompts signalés, total et part du total. Le plus gourmand par prompt est en orange.
+Les prompts ne sont pas les mêmes d'un modèle à l'autre : la comparaison vaut surtout pour des tâches proches.
+**Voir les prompts** revient à la liste, filtrée sur ce modèle.
 
 ### Repérage du gaspillage
 

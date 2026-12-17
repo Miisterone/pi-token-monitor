@@ -18,6 +18,7 @@
     sort: "recent",
     mode: "prompts",
     sessionSort: "recent",
+    modelSort: "usage",
     // Restriction posée depuis une autre vue (une session, un jour) : { type, value, label } ou null.
     scope: null,
     view: "list",
@@ -153,10 +154,12 @@
     return true;
   }
 
+  // La vue Modèles compare tous les modèles : elle ignore le filtre de modèle.
   function filtered() {
     const from = since();
+    const model = state.mode === "models" && state.view === "list" ? "" : state.model;
     return state.prompts.filter(
-      (p) => p.timestamp >= from && (!state.project || p.project === state.project) && (!state.model || p.model === state.model) && inScope(p),
+      (p) => p.timestamp >= from && (!state.project || p.project === state.project) && (!model || p.model === model) && inScope(p),
     );
   }
 
@@ -164,6 +167,7 @@
     ["prompts", "Prompts"],
     ["sessions", "Sessions"],
     ["days", "Jours"],
+    ["models", "Modèles"],
   ];
 
   function dayStart(ts) {
@@ -250,6 +254,7 @@
     const sorts = {
       prompts: ["sort", [["recent", "Plus récents"], ["total", "Plus lourds"], ["flagged", "Signalés"]], state.sort],
       sessions: ["sessionSort", [["recent", "Plus récentes"], ["total", "Plus lourdes"]], state.sessionSort],
+      models: ["modelSort", [["usage", "Plus utilisés"], ["avg", "Plus économes"]], state.modelSort],
     }[state.mode];
 
     let html =
@@ -258,7 +263,7 @@
       '<div class="filters">' +
       tabs("period", PERIODS, state.period) +
       '<select data-filter="project" aria-label="Projet">' + options(projects, state.project, "Tous les projets") + "</select>" +
-      '<select data-filter="model" aria-label="Modèle">' + options(models, state.model, "Tous les modèles") + "</select>" +
+      (state.mode === "models" ? "" : '<select data-filter="model" aria-label="Modèle">' + options(models, state.model, "Tous les modèles") + "</select>") +
       (state.scope
         ? '<span class="chip">' + esc(state.scope.label) + '<button data-action="clear-scope" title="Retirer ce filtre" aria-label="Retirer ce filtre">×</button></span>'
         : "") +
@@ -277,6 +282,10 @@
     }
     if (state.mode === "days") {
       app.innerHTML = html + daysView(list);
+      return;
+    }
+    if (state.mode === "models") {
+      app.innerHTML = html + modelsView(list);
       return;
     }
 
@@ -505,6 +514,63 @@
             '<td class="num total">' + fmt.format(g.total) + "</td>" +
             '<td class="what">' + (g.flagged ? '<span class="flag">' + plural(g.flagged, "prompt signalé", "prompts signalés") + "</span>" : "") + "</td>" +
             '<td><button class="more" data-scope="day" data-value="' + g.key + '">Voir les prompts</button></td>' +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody></table></div>";
+    return html;
+  }
+
+  const NO_MODEL = "modèle inconnu";
+
+  function modelsView(list) {
+    const groups = groupBy(list, (p) => p.model || NO_MODEL).map((g) => ({
+      ...g,
+      avg: g.total / g.prompts.length,
+      avgCalls: g.calls / g.prompts.length,
+      avgOutput: g.output / g.prompts.length,
+    }));
+    const total = groups.reduce((s, g) => s + g.total, 0);
+    const rows = state.modelSort === "avg" ? [...groups].sort((a, b) => a.avg - b.avg) : [...groups].sort((a, b) => b.prompts.length - a.prompts.length || b.total - a.total);
+    const maxAvg = Math.max(...groups.map((g) => g.avg), 1);
+    const leanest = groups.reduce((a, b) => (b.avg < a.avg ? b : a));
+    const hungriest = groups.reduce((a, b) => (b.avg > a.avg ? b : a));
+    let html =
+      '<p class="lead">' + PERIOD_PHRASE[state.period] + ", " + plural(groups.length, "modèle utilisé", "modèles utilisés") + " pour " +
+      plural(list.length, "prompt", "prompts") + ", <strong>" + compact(total) + " tokens</strong>.</p>";
+    html +=
+      '<p class="support">' +
+      (groups.length > 1
+        ? "Par prompt, le plus économe est <q>" + esc(leanest.key) + "</q> (" + compact(leanest.avg) + " tokens en moyenne) et le plus gourmand <q>" +
+          esc(hungriest.key) + "</q> (" + compact(hungriest.avg) + "). Les prompts diffèrent d'un modèle à l'autre : la comparaison vaut surtout pour des tâches proches."
+        : "Un seul modèle sur cette période : changez de période ou de projet pour en comparer plusieurs.") +
+      "</p>";
+    html +=
+      '<div class="table-wrap"><table><thead><tr>' +
+      "<th>Modèle</th>" +
+      '<th class="num">Prompts</th>' +
+      '<th class="num">Par prompt<span>tokens en moyenne</span></th><th class="hide-sm"></th>' +
+      '<th class="num hide-sm">Appels<span>par prompt</span></th>' +
+      '<th class="num hide-sm">Sortie<span>par prompt</span></th>' +
+      '<th class="num">% cache<span>du contexte</span></th>' +
+      '<th class="num">Signalés<span>part des prompts</span></th>' +
+      '<th class="num">Total<span>part du total</span></th><th></th>' +
+      "</tr></thead><tbody>" +
+      rows
+        .map(
+          (g) =>
+            "<tr" + (groups.length > 1 && g === hungriest ? ' class="heavy"' : "") + ">" +
+            '<td class="what"><div class="text" title="' + esc(g.key) + '">' + esc(g.key) + "</div>" +
+            '<div class="meta">' + plural(new Set(g.prompts.map((p) => p.project)).size, "projet", "projets") + ", dernier usage " + when(g.last) + "</div></td>" +
+            '<td class="num" data-label="Prompts">' + fmt.format(g.prompts.length) + "</td>" +
+            '<td class="num total" data-label="Par prompt">' + fmt.format(Math.round(g.avg)) + "</td>" +
+            '<td class="hide-sm">' + meter(g.avg, maxAvg) + "</td>" +
+            '<td class="num hide-sm">' + g.avgCalls.toFixed(1).replace(".", ",") + "</td>" +
+            '<td class="num hide-sm">' + fmt.format(Math.round(g.avgOutput)) + "</td>" +
+            cacheCell(g) +
+            '<td class="num" data-label="Signalés">' + Math.round((g.flagged / g.prompts.length) * 100) + " %</td>" +
+            '<td class="num" data-label="Total">' + compact(g.total) + "<span class=\"share\">" + Math.round((g.total / (total || 1)) * 100) + " %</span></td>" +
+            "<td>" + (g.key === NO_MODEL ? "" : '<button class="more" data-model="' + esc(g.key) + '">Voir les prompts</button>') + "</td>" +
             "</tr>",
         )
         .join("") +
@@ -926,6 +992,13 @@
       state.mode = "prompts";
       state.sort = "recent";
       if (day < since()) state.period = "all";
+      render();
+      return window.scrollTo(0, 0);
+    }
+    if (target.dataset.model) {
+      state.model = target.dataset.model;
+      state.mode = "prompts";
+      state.sort = "recent";
       render();
       return window.scrollTo(0, 0);
     }
