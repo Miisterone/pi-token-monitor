@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.9.0...v0.10.0) (2026-12-17)
+
+
+### Features
+
+* offer updates from GitHub releases ([bcbdf1f](https://github.com/Miisterone/pi-token-monitor/commit/bcbdf1fb6f5ce9a5f8dcf23fe5d31b7c3cddeb26))
+
 ## [0.9.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.8.0...v0.9.0) (2026-12-17)
 
 
