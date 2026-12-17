@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.11.0...v0.12.0) (2026-12-17)
+
+
+### Features
+
+* show update check results as toasts in the dashboard ([826a8d1](https://github.com/Miisterone/pi-token-monitor/commit/826a8d17a343bb4cb0b63ed34a915bfb915cc8e8))
+
 ## [0.11.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.10.0...v0.11.0) (2026-12-17)
 
 
