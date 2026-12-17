@@ -48,6 +48,11 @@ let statusItem;
 let panel;
 let timer;
 const THEMES = ["auto", "light", "dark"];
+const THEME_KEY = "piTokenMonitor.theme";
+function savedTheme(context) {
+    const stored = context.globalState.get(THEME_KEY);
+    return stored && THEMES.includes(stored) ? stored : config().theme;
+}
 function config() {
     const cfg = vscode.workspace.getConfiguration("piTokenMonitor");
     return {
@@ -206,7 +211,7 @@ function openPanel(context) {
         retainContextWhenHidden: true,
         localResourceRoots: [media],
     });
-    panel.webview.html = (0, view_1.dashboardHtml)(panel.webview, media, String(context.extension.packageJSON.version ?? ""), config().theme);
+    panel.webview.html = (0, view_1.dashboardHtml)(panel.webview, media, String(context.extension.packageJSON.version ?? ""), savedTheme(context));
     panel.webview.onDidReceiveMessage((message) => {
         if (!message || typeof message !== "object")
             return;
@@ -226,7 +231,8 @@ function openPanel(context) {
         if (message.type === "refresh")
             reload();
         if (message.type === "setTheme" && THEMES.includes(message.theme)) {
-            void vscode.workspace.getConfiguration("piTokenMonitor").update("theme", message.theme, vscode.ConfigurationTarget.Global);
+            void context.globalState.update(THEME_KEY, message.theme);
+            Promise.resolve(vscode.workspace.getConfiguration("piTokenMonitor").update("theme", message.theme, vscode.ConfigurationTarget.Global)).catch((error) => console.error("[pi-token-monitor] réglage du thème :", error));
         }
     }, undefined, context.subscriptions);
     panel.onDidDispose(() => (panel = undefined), undefined, context.subscriptions);
@@ -239,6 +245,7 @@ function activate(context) {
     statusItem.show();
     context.subscriptions.push(statusItem, vscode.commands.registerCommand("piTokenMonitor.open", () => openPanel(context)), vscode.commands.registerCommand("piTokenMonitor.installLogger", () => installLogger(context)), vscode.commands.registerCommand("piTokenMonitor.refresh", reload), vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration("piTokenMonitor.theme")) {
+            void context.globalState.update(THEME_KEY, config().theme);
             panel?.webview.postMessage({ type: "theme", theme: config().theme });
         }
         const others = ["sessionsPath", "providerLogPath", "pollIntervalMs"];

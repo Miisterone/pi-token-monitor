@@ -14,6 +14,13 @@ let timer: NodeJS.Timeout | undefined;
 
 const THEMES = ["auto", "light", "dark"];
 
+const THEME_KEY = "piTokenMonitor.theme";
+
+function savedTheme(context: vscode.ExtensionContext): string {
+  const stored = context.globalState.get<string>(THEME_KEY);
+  return stored && THEMES.includes(stored) ? stored : config().theme;
+}
+
 function config() {
   const cfg = vscode.workspace.getConfiguration("piTokenMonitor");
   return {
@@ -187,7 +194,7 @@ function openPanel(context: vscode.ExtensionContext): void {
     retainContextWhenHidden: true,
     localResourceRoots: [media],
   });
-  panel.webview.html = dashboardHtml(panel.webview, media, String(context.extension.packageJSON.version ?? ""), config().theme);
+  panel.webview.html = dashboardHtml(panel.webview, media, String(context.extension.packageJSON.version ?? ""), savedTheme(context));
   panel.webview.onDidReceiveMessage(
     (message) => {
       if (!message || typeof message !== "object") return;
@@ -206,7 +213,10 @@ function openPanel(context: vscode.ExtensionContext): void {
       if (message.type === "installLogger") void installLogger(context);
       if (message.type === "refresh") reload();
       if (message.type === "setTheme" && THEMES.includes(message.theme)) {
-        void vscode.workspace.getConfiguration("piTokenMonitor").update("theme", message.theme, vscode.ConfigurationTarget.Global);
+        void context.globalState.update(THEME_KEY, message.theme);
+        Promise.resolve(
+          vscode.workspace.getConfiguration("piTokenMonitor").update("theme", message.theme, vscode.ConfigurationTarget.Global),
+        ).catch((error) => console.error("[pi-token-monitor] réglage du thème :", error));
       }
     },
     undefined,
@@ -230,6 +240,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("piTokenMonitor.refresh", reload),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("piTokenMonitor.theme")) {
+        void context.globalState.update(THEME_KEY, config().theme);
         panel?.webview.postMessage({ type: "theme", theme: config().theme });
       }
       const others = ["sessionsPath", "providerLogPath", "pollIntervalMs"];
