@@ -221,6 +221,16 @@ td.what .meta { font-size: 12px; color: var(--muted); overflow: hidden; text-ove
 td.total { color: var(--ink); font-weight: 600; }
 td.rate.low { color: var(--heavy); }
 
+/* Vues (Prompts, Sessions…) et filtre posé depuis une vue */
+.modes { padding: 14px 0 0; }
+.modes .tabs button { font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; padding: 2px 4px 2px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--wash); color: var(--ink); overflow-wrap: anywhere; }
+.chip button { background: none; border: 0; padding: 0 6px; font-size: 14px; line-height: 1; color: var(--muted); }
+.chip button:hover { color: var(--ink); }
+.meter { display: block; width: 90px; height: 8px; margin-top: 6px; background: var(--wash); border-radius: 2px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--slate); }
+tr.heavy .meter i { background: var(--heavy); }
+
 /* Signes de gaspillage */
 .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .flag { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 8px; border-radius: 999px; background: var(--heavy-wash); color: var(--heavy); border: 1px solid color-mix(in srgb, var(--heavy) 35%, var(--paper)); white-space: nowrap; }

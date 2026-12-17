@@ -16,6 +16,10 @@
     project: "",
     model: "",
     sort: "recent",
+    mode: "prompts",
+    sessionSort: "recent",
+    // Restriction posée depuis une autre vue (une session, un jour) : { type, value, label } ou null.
+    scope: null,
     view: "list",
     current: null,
     detail: null,
@@ -141,12 +145,24 @@
     return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + ", " + time;
   }
 
+  function inScope(p) {
+    const scope = state.scope;
+    if (!scope) return true;
+    if (scope.type === "session") return p.sessionId === scope.value;
+    return true;
+  }
+
   function filtered() {
     const from = since();
     return state.prompts.filter(
-      (p) => p.timestamp >= from && (!state.project || p.project === state.project) && (!state.model || p.model === state.model),
+      (p) => p.timestamp >= from && (!state.project || p.project === state.project) && (!state.model || p.model === state.model) && inScope(p),
     );
   }
+
+  const MODES = [
+    ["prompts", "Prompts"],
+    ["sessions", "Sessions"],
+  ];
 
   function options(values, current, label) {
     return (
@@ -214,20 +230,32 @@
     const projects = [...new Set(state.prompts.map((p) => p.project))].sort();
     const models = [...new Set(state.prompts.map((p) => p.model).filter(Boolean))].sort();
     const list = filtered();
+    const sorts = {
+      prompts: ["sort", [["recent", "Plus récents"], ["total", "Plus lourds"], ["flagged", "Signalés"]], state.sort],
+      sessions: ["sessionSort", [["recent", "Plus récentes"], ["total", "Plus lourdes"]], state.sessionSort],
+    }[state.mode];
 
     let html =
       header() +
+      '<div class="modes">' + tabs("mode", MODES, state.mode) + "</div>" +
       '<div class="filters">' +
       tabs("period", PERIODS, state.period) +
       '<select data-filter="project" aria-label="Projet">' + options(projects, state.project, "Tous les projets") + "</select>" +
       '<select data-filter="model" aria-label="Modèle">' + options(models, state.model, "Tous les modèles") + "</select>" +
+      (state.scope
+        ? '<span class="chip">' + esc(state.scope.label) + '<button data-action="clear-scope" title="Retirer ce filtre" aria-label="Retirer ce filtre">×</button></span>'
+        : "") +
       '<span class="spacer"></span>' +
-      tabs("sort", [["recent", "Plus récents"], ["total", "Plus lourds"], ["flagged", "Signalés"]], state.sort) +
+      (sorts ? tabs(...sorts) : "") +
       "</div>";
 
     if (list.length === 0) {
       html += '<p class="empty">Aucun prompt sur cette période. Envoie un message à Pi, il apparaîtra ici en quelques secondes.</p>';
       app.innerHTML = html;
+      return;
+    }
+    if (state.mode === "sessions") {
+      app.innerHTML = html + sessionsView(list);
       return;
     }
 
@@ -290,6 +318,83 @@
       (state.sort === "flagged" && !rows.length ? '<p class="empty">Aucun signe de gaspillage sur cette période.</p>' : "");
 
     app.innerHTML = html;
+  }
+
+  // Regroupe les prompts par clé, avec les totaux utiles aux vues agrégées.
+  function groupBy(list, keyOf) {
+    const groups = new Map();
+    for (const p of list) {
+      const key = keyOf(p);
+      let g = groups.get(key);
+      if (!g) {
+        g = { key, prompts: [], calls: 0, toolCalls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0, flagged: 0, first: p.timestamp, last: p.timestamp };
+        groups.set(key, g);
+      }
+      g.prompts.push(p);
+      g.calls += p.calls;
+      g.toolCalls += p.toolCalls;
+      g.input += p.input;
+      g.output += p.output;
+      g.cacheRead += p.cacheRead;
+      g.cacheWrite += p.cacheWrite;
+      g.total += p.total;
+      if (issues(p).length) g.flagged += 1;
+      g.first = Math.min(g.first, p.timestamp);
+      g.last = Math.max(g.last, p.timestamp);
+    }
+    return [...groups.values()];
+  }
+
+  function meter(value, max) {
+    return '<span class="meter"><i data-style="width:' + Math.max((value / (max || 1)) * 100, 1) + '%"></i></span>';
+  }
+
+  function sessionTitle(sessionId) {
+    const first = state.prompts.find((p) => p.sessionId === sessionId && p.text);
+    return first ? first.text : "sans texte";
+  }
+
+  function sessionsView(list) {
+    const groups = groupBy(list, (p) => p.sessionId);
+    const total = groups.reduce((s, g) => s + g.total, 0);
+    const biggest = groups.reduce((a, b) => (b.total > a.total ? b : a));
+    const rows = state.sessionSort === "total" ? [...groups].sort((a, b) => b.total - a.total) : [...groups].sort((a, b) => b.last - a.last);
+    const max = Math.max(...groups.map((g) => g.total), 1);
+    return (
+      '<p class="lead">' + PERIOD_PHRASE[state.period] + ", " + plural(groups.length, "session", "sessions") + " Pi, <strong>" + compact(total) +
+      " tokens</strong>, soit " + compact(total / groups.length) + " par session en moyenne.</p>" +
+      '<p class="support">La plus lourde, <q>' + esc(sessionTitle(biggest.key).slice(0, 80)) + "</q>, a pris " + compact(biggest.total) + " tokens en " +
+      plural(biggest.prompts.length, "prompt", "prompts") + ". Plus une session s'allonge, plus chaque prompt relit d'historique.</p>" +
+      '<div class="table-wrap"><table><thead><tr>' +
+      "<th>Dernier prompt</th><th>Session</th>" +
+      '<th class="num">Prompts</th>' +
+      '<th class="num hide-sm">Appels<span>requêtes au modèle</span></th>' +
+      '<th class="num">% cache<span>du contexte</span></th>' +
+      '<th class="num">Total</th><th class="hide-sm"></th><th></th>' +
+      "</tr></thead><tbody>" +
+      rows
+        .slice(0, 300)
+        .map((g) => {
+          const models = [...new Set(g.prompts.map((p) => p.model).filter(Boolean))];
+          const title = sessionTitle(g.key);
+          return (
+            "<tr" + (g === biggest ? ' class="heavy"' : "") + ">" +
+            '<td class="when">' + when(g.last) + "</td>" +
+            '<td class="what"><div class="text" title="' + esc(title) + '">' + esc(title) + "</div>" +
+            '<div class="meta">' + esc(g.prompts[0].project) + (models.length ? ", " + esc(models.join(", ")) : "") + ", depuis " + when(g.first) + "</div>" +
+            (g.flagged ? '<div class="flags"><span class="flag">' + plural(g.flagged, "prompt signalé", "prompts signalés") + "</span></div>" : "") + "</td>" +
+            '<td class="num" data-label="Prompts">' + g.prompts.length + "</td>" +
+            '<td class="num hide-sm">' + fmt.format(g.calls) + "</td>" +
+            cacheCell(g) +
+            '<td class="num total">' + fmt.format(g.total) + "</td>" +
+            '<td class="hide-sm">' + meter(g.total, max) + "</td>" +
+            '<td><button class="more" data-scope="session" data-value="' + esc(g.key) + '">Voir les prompts</button></td>' +
+            "</tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table></div>"
+    );
   }
 
   function cacheCell(p) {
@@ -688,6 +793,17 @@
       document.documentElement.dataset.theme = next;
       vscode.postMessage({ type: "setTheme", theme: next });
       return render();
+    }
+    if (target.dataset.action === "clear-scope") {
+      state.scope = null;
+      return render();
+    }
+    if (target.dataset.scope === "session") {
+      state.scope = { type: "session", value: target.dataset.value, label: "Session : " + sessionTitle(target.dataset.value).slice(0, 40) };
+      state.mode = "prompts";
+      state.sort = "recent";
+      render();
+      return window.scrollTo(0, 0);
     }
     if (target.dataset.sort) {
       state.sort = target.dataset.sort;
