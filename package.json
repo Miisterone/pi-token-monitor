@@ -47,8 +47,16 @@
         },
         "piTokenMonitor.theme": {
           "type": "string",
-          "enum": ["auto", "light", "dark"],
-          "enumDescriptions": ["Suit le thème de VS Code", "Toujours clair", "Toujours sombre"],
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "enumDescriptions": [
+            "Suit le thème de VS Code",
+            "Toujours clair",
+            "Toujours sombre"
+          ],
           "default": "auto",
           "description": "Thème du tableau de bord."
         },
@@ -68,14 +76,9 @@
     "test": "npm run compile && node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
-    "@semantic-release/changelog": "^7.0.0",
-    "@semantic-release/exec": "^7.1.0",
-    "@semantic-release/git": "^11.0.1",
-    "@semantic-release/gitlab": "^13.3.5",
     "@types/node": "^20.11.0",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^3.2.0",
-    "semantic-release": "^25.0.9",
     "typescript": "^5.4.0"
   }
 }
