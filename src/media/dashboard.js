@@ -149,6 +149,7 @@
     const scope = state.scope;
     if (!scope) return true;
     if (scope.type === "session") return p.sessionId === scope.value;
+    if (scope.type === "day") return p.timestamp >= scope.value && p.timestamp < nextDay(scope.value);
     return true;
   }
 
@@ -162,7 +163,23 @@
   const MODES = [
     ["prompts", "Prompts"],
     ["sessions", "Sessions"],
+    ["days", "Jours"],
   ];
+
+  function dayStart(ts) {
+    const d = new Date(ts);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  // Lendemain à minuit, heure locale : robuste aux changements d'heure.
+  function nextDay(ts) {
+    const d = new Date(ts);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  }
+
+  function dayLabel(ts, long) {
+    return new Date(ts).toLocaleDateString("fr-FR", long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
+  }
 
   function options(values, current, label) {
     return (
@@ -256,6 +273,10 @@
     }
     if (state.mode === "sessions") {
       app.innerHTML = html + sessionsView(list);
+      return;
+    }
+    if (state.mode === "days") {
+      app.innerHTML = html + daysView(list);
       return;
     }
 
@@ -395,6 +416,100 @@
         .join("") +
       "</tbody></table></div>"
     );
+  }
+
+  // Un groupe par jour de la période, jours sans prompt compris, du plus ancien au plus récent.
+  function dailyGroups(list) {
+    const byDay = new Map(groupBy(list, (p) => dayStart(p.timestamp)).map((g) => [g.key, g]));
+    const keys = [...byDay.keys()];
+    const day = state.scope && state.scope.type === "day";
+    // Toute la période, jours vides compris ; "Tout" part du premier prompt.
+    const from = Math.min(day || state.period === "all" ? Infinity : dayStart(since()), ...keys);
+    const to = day ? Math.max(...keys) : Math.max(dayStart(Date.now()), ...keys);
+    const days = [];
+    for (let d = from; d <= to; d = nextDay(d)) {
+      days.push(byDay.get(d) || { key: d, prompts: [], calls: 0, toolCalls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0, flagged: 0 });
+    }
+    return days;
+  }
+
+  function trendSentence(days) {
+    if (days.length < 4) return "";
+    const half = Math.floor(days.length / 2);
+    const sum = (arr) => arr.reduce((s, g) => s + g.total, 0);
+    const before = sum(days.slice(0, half)) / half;
+    const after = sum(days.slice(days.length - half)) / half;
+    if (!before) return "";
+    const change = Math.round(((after - before) / before) * 100);
+    if (Math.abs(change) < 10) return " La consommation est stable entre la première et la seconde moitié de la période.";
+    return (
+      " Sur la seconde moitié de la période, la consommation quotidienne est en " + (change > 0 ? "hausse" : "baisse") + " de <strong>" +
+      Math.abs(change) + " %</strong> par rapport à la première."
+    );
+  }
+
+  function daysView(list) {
+    const days = dailyGroups(list);
+    const active = days.filter((g) => g.prompts.length);
+    const total = active.reduce((s, g) => s + g.total, 0);
+    const peak = active.reduce((a, b) => (b.total > a.total ? b : a));
+    const strip = days.slice(-120);
+    const max = Math.max(...strip.map((g) => g.total), 1);
+    let html =
+      '<p class="lead">' + PERIOD_PHRASE[state.period] + ", <strong>" + compact(total / active.length) + " tokens</strong> par jour d'activité en moyenne, sur " +
+      plural(active.length, "jour actif", "jours actifs") + (days.length > active.length ? " (" + plural(days.length, "jour", "jours") + " au total)" : "") + ".</p>" +
+      '<p class="support">Le jour le plus chargé, ' + dayLabel(peak.key, true) + ", a pris " + compact(peak.total) + " tokens en " +
+      plural(peak.prompts.length, "prompt", "prompts") + "." + trendSentence(days) + "</p>";
+    html +=
+      '<div class="ribbon-head"><span>Tokens par jour. Clique sur une barre pour voir les prompts du jour.</span>' +
+      '<span class="keys"><span class="key"><i class="k-fresh"></i>nouveaux</span><span class="key"><i class="k-cache"></i>relus du cache</span><span class="key"><i></i>le plus chargé</span></span></div>' +
+      '<div class="chart"><div class="axis"><span>' + compact(max) + "</span><span>" + compact(max / 2) + "</span><span>0</span></div>" +
+      '<div class="plot">' +
+      strip
+        .map((g) => {
+          const cache = Math.min(g.cacheRead, g.total);
+          const label = dayLabel(g.key, true) + " : " + (g.prompts.length ? fmt.format(g.total) + " tokens, " + plural(g.prompts.length, "prompt", "prompts") + ", taux de cache " + pct(cacheRate(g)) : "aucun prompt");
+          return (
+            '<button class="bar' + (g === peak ? " heavy" : "") + '"' + (g.prompts.length ? ' data-scope="day" data-value="' + g.key + '"' : " disabled") +
+            ' title="' + esc(label) + '" aria-label="' + esc(label) + '">' +
+            '<span class="col" data-style="height:' + (g.total ? Math.max((g.total / max) * 100, 1.5) : 0) + '%">' +
+            '<span class="fresh" data-style="flex-grow:' + Math.max(g.total - cache, 0) + '"></span>' +
+            '<span class="cache" data-style="flex-grow:' + cache + '"></span></span></button>'
+          );
+        })
+        .join("") +
+      "</div></div>" +
+      '<div class="ribbon-foot"><span>' + dayLabel(strip[0].key) + "</span><span>" + dayLabel(strip[strip.length - 1].key) + "</span></div>";
+    html +=
+      '<div class="table-wrap"><table><thead><tr>' +
+      "<th>Jour</th>" +
+      '<th class="num">Prompts</th>' +
+      '<th class="num hide-sm">Appels<span>requêtes au modèle</span></th>' +
+      '<th class="num hide-sm">Entrée<span>envoyés au modèle</span></th>' +
+      '<th class="num hide-sm">Sortie<span>écrits par le modèle</span></th>' +
+      '<th class="num">% cache<span>du contexte</span></th>' +
+      '<th class="num">Total</th><th class="what"></th><th></th>' +
+      "</tr></thead><tbody>" +
+      [...active]
+        .reverse()
+        .slice(0, 300)
+        .map(
+          (g) =>
+            "<tr" + (g === peak ? ' class="heavy"' : "") + ">" +
+            '<td class="when">' + dayLabel(g.key, true) + "</td>" +
+            '<td class="num" data-label="Prompts">' + g.prompts.length + "</td>" +
+            '<td class="num hide-sm">' + fmt.format(g.calls) + "</td>" +
+            '<td class="num hide-sm">' + fmt.format(g.input) + "</td>" +
+            '<td class="num hide-sm">' + fmt.format(g.output) + "</td>" +
+            cacheCell(g) +
+            '<td class="num total">' + fmt.format(g.total) + "</td>" +
+            '<td class="what">' + (g.flagged ? '<span class="flag">' + plural(g.flagged, "prompt signalé", "prompts signalés") + "</span>" : "") + "</td>" +
+            '<td><button class="more" data-scope="day" data-value="' + g.key + '">Voir les prompts</button></td>' +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody></table></div>";
+    return html;
   }
 
   function cacheCell(p) {
@@ -802,6 +917,15 @@
       state.scope = { type: "session", value: target.dataset.value, label: "Session : " + sessionTitle(target.dataset.value).slice(0, 40) };
       state.mode = "prompts";
       state.sort = "recent";
+      render();
+      return window.scrollTo(0, 0);
+    }
+    if (target.dataset.scope === "day") {
+      const day = Number(target.dataset.value);
+      state.scope = { type: "day", value: day, label: "Jour : " + dayLabel(day, true) };
+      state.mode = "prompts";
+      state.sort = "recent";
+      if (day < since()) state.period = "all";
       render();
       return window.scrollTo(0, 0);
     }

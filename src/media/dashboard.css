@@ -179,6 +179,7 @@ select {
 .bar.heavy .cache { background: color-mix(in srgb, var(--heavy) 45%, var(--paper)); }
 .bar.current .col { outline: 2px solid var(--ink); outline-offset: 1px; }
 .bar:hover .col { opacity: .75; }
+.bar:disabled { cursor: default; }
 
 .ribbon-foot {
   display: flex;

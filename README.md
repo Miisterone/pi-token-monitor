@@ -24,6 +24,7 @@ Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rie
 | --- | --- |
 | **Tableau de bord** | Tokens par prompt (entrée, cache, sortie, total), taux de cache, nombre d'appels au modèle et d'outils, filtres par période, projet et modèle. |
 | **Vue par session** | Une ligne par session Pi : prompts, appels, taux de cache, total. Un clic filtre les prompts de la session. |
+| **Tendance par jour** | Graphique et tableau des tokens par jour, jour le plus chargé, hausse ou baisse sur la période. |
 | **Repérage du gaspillage** | Les prompts qui gaspillent des tokens sont signalés, avec la cause et une piste pour l'éviter. |
 | **Détail d'un prompt** | Ce que le modèle a relu à chaque appel, résultats d'outils les plus lourds, compactions, changements de modèle, coût. |
 | **Requêtes brutes** | Avec le [provider logger](#tools-tools), requêtes et réponses du provider visibles dans le détail. |
@@ -152,7 +153,7 @@ Le survol montre le dernier prompt et le taux de cache de la session et du jour.
 
 Ouvrez-le par un clic sur la barre d'état ou via la commande **Pi Token Monitor : ouvrir le tableau de bord**.
 
-- **Vue** : Prompts ou Sessions.
+- **Vue** : Prompts, Sessions ou Jours.
 - **Période** : Aujourd'hui, 7 jours, 30 jours, Tout.
 - **Filtres** : projet et modèle.
 - **Tri** : plus récents, plus lourds, ou seulement les prompts signalés.
@@ -174,6 +175,12 @@ Colonnes du tableau :
 
 L'onglet **Sessions** regroupe les prompts par session Pi, de la plus récente à la plus lourde au choix. Chaque ligne montre le premier prompt de la session, le projet, les modèles, le nombre de prompts et d'appels, le taux de cache, le total et le nombre de prompts signalés.
 **Voir les prompts** revient à la liste, filtrée sur cette session. La croix du filtre le retire.
+
+### Tendance par jour
+
+L'onglet **Jours** montre un bâton par jour de la période, jours sans prompt compris (le plus chargé est en orange), puis un tableau des jours actifs : prompts, appels, entrée, sortie, taux de cache, total et prompts signalés.
+La phrase d'introduction compare la consommation de la seconde moitié de la période à celle de la première.
+Un clic sur un bâton ou sur **Voir les prompts** revient à la liste, filtrée sur ce jour.
 
 ### Repérage du gaspillage
 
