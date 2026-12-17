@@ -1,0 +1,81 @@
+{
+  "name": "pi-token-monitor",
+  "displayName": "Pi Token Monitor",
+  "description": "Consommation de tokens par prompt pour l'agent Pi",
+  "version": "0.4.5",
+  "author": "Joris Pader",
+  "publisher": "jorispader",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "piTokenMonitor.open",
+        "title": "Pi Token Monitor : ouvrir le tableau de bord"
+      },
+      {
+        "command": "piTokenMonitor.installLogger",
+        "title": "Pi Token Monitor : installer le logger de requêtes dans Pi"
+      },
+      {
+        "command": "piTokenMonitor.refresh",
+        "title": "Pi Token Monitor : relire les sessions"
+      }
+    ],
+    "configuration": {
+      "title": "Pi Token Monitor",
+      "properties": {
+        "piTokenMonitor.sessionsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Dossier des sessions Pi. Vide : ~/.pi/agent/sessions, puis détection WSL sous Windows."
+        },
+        "piTokenMonitor.providerLogPath": {
+          "type": "string",
+          "default": "",
+          "description": "Dossier des logs de requêtes du provider. Vide : provider-log à côté du dossier des sessions."
+        },
+        "piTokenMonitor.theme": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "enumDescriptions": ["Suit le thème de VS Code", "Toujours clair", "Toujours sombre"],
+          "default": "auto",
+          "description": "Thème du tableau de bord."
+        },
+        "piTokenMonitor.pollIntervalMs": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 500,
+          "description": "Intervalle de relecture des sessions en millisecondes."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "package": "vsce package --allow-missing-repository --no-rewrite-relative-links",
+    "install-extension": "code --install-extension pi-token-monitor-$npm_package_version.vsix --force",
+    "test": "npm run compile && node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/gitlab": "^13.3.5",
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "semantic-release": "^25.0.9",
+    "typescript": "^5.4.0"
+  }
+}

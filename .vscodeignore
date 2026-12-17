@@ -1,0 +1,15 @@
+src/*.ts
+tsconfig.json
+node_modules/**
+*.vsix
+.npm/**
+.releaserc.json
+.gitlab-ci.yml
+.gitignore
+package-lock.json
+**/*:Zone.Identifier
+images/icon.svg
+test/**
+skills/**
+tools/**
+!tools/provider-logger.ts
