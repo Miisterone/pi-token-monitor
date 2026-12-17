@@ -19,6 +19,9 @@ const THEMES = ["auto", "light", "dark"];
 
 const THEME_KEY = "piTokenMonitor.theme";
 
+/** Préférences d'affichage du tableau de bord (vue, période, tris), validées par le webview à la lecture. */
+const UI_KEY = "piTokenMonitor.ui";
+
 function savedTheme(context: vscode.ExtensionContext): string {
   const stored = context.globalState.get<string>(THEME_KEY);
   return stored && THEMES.includes(stored) ? stored : config().theme;
@@ -336,8 +339,12 @@ function openPanel(context: vscode.ExtensionContext): void {
     (message) => {
       if (!message || typeof message !== "object") return;
       if (message.type === "ready") {
+        panel?.webview.postMessage({ type: "ui", ui: context.globalState.get(UI_KEY) ?? null });
         pushToPanel(store.prompts());
         pushSettings();
+      }
+      if (message.type === "saveUi" && message.ui && typeof message.ui === "object" && JSON.stringify(message.ui).length < 2000) {
+        void context.globalState.update(UI_KEY, message.ui);
       }
       if (message.type === "checkForUpdates") void checkUpdateFromPanel(context);
       if (message.type === "toastAction") onToastAction(context, message.action);

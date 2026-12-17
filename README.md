@@ -178,12 +178,15 @@ Ouvrez-le par un clic sur la barre d'état ou via la commande **Pi Token Monitor
 
 - **Vue** : Prompts, Sessions, Jours ou Modèles.
 - **Période** : Aujourd'hui, 7 jours, 30 jours, Tout.
-- **Filtres** : projet et modèle.
-- **Tri** : plus récents, plus lourds, ou seulement les prompts signalés.
-- **Graphique** : un bâton par prompt (tokens nouveaux / relus depuis le cache). Le plus lourd est en orange. Un clic ouvre le détail.
-- **Réglages** (en haut à droite) : thème, vérification quotidienne des mises à jour, recherche d'une mise à jour et installation du logger de requêtes.
+- **Filtres** : projet, modèle et recherche dans le texte des prompts (touche <kbd>/</kbd>). Les filtres s'appliquent aux chiffres clés, au graphique et au tableau. **Tout effacer** les retire.
+- **Chiffres clés** : tokens consommés, moyenne par prompt, taux de cache, prompts signalés et prompt le plus lourd. Un clic sur **Signalés** n'affiche que les prompts signalés ; un clic sur **Le plus lourd** ouvre son détail.
+- **Graphique** : un bâton par prompt (tokens nouveaux / relus depuis le cache). Le plus lourd est en orange. Le survol affiche le prompt et ses chiffres, un clic ouvre le détail.
+- **Tableau** : un clic sur une ligne ouvre le détail. Un clic sur l'en-tête d'une colonne trie le tableau, un second clic inverse l'ordre. Trié par heure, il est découpé par jour avec le total de chaque jour.
+- **Réglages** (en haut à droite) : thème, vérification quotidienne des mises à jour, recherche d'une mise à jour, installation du logger de requêtes et rappel des raccourcis clavier.
 
-Colonnes du tableau :
+La vue, la période et les tris choisis sont retrouvés à la prochaine ouverture.
+
+Colonnes du tableau (le survol d'un en-tête rappelle sa signification) :
 
 | Colonne | Signification |
 | --- | --- |
@@ -198,20 +201,20 @@ Colonnes du tableau :
 ### Vue par session
 
 L'onglet **Sessions** regroupe les prompts par session Pi, de la plus récente à la plus lourde au choix. Chaque ligne montre le premier prompt de la session, le projet, les modèles, le nombre de prompts et d'appels, le taux de cache, le total et le nombre de prompts signalés.
-**Voir les prompts** revient à la liste, filtrée sur cette session. La croix du filtre le retire.
+Un clic sur une session revient à la liste, filtrée sur cette session. La croix du filtre le retire.
 
 ### Tendance par jour
 
 L'onglet **Jours** montre un bâton par jour de la période, jours sans prompt compris (le plus chargé est en orange), puis un tableau des jours actifs : prompts, appels, entrée, sortie, taux de cache, total et prompts signalés.
 La phrase d'introduction compare la consommation de la seconde moitié de la période à celle de la première.
-Un clic sur un bâton ou sur **Voir les prompts** revient à la liste, filtrée sur ce jour.
+Un clic sur un bâton ou sur une ligne revient à la liste, filtrée sur ce jour.
 
 ### Comparaison des modèles
 
 L'onglet **Modèles** compare les modèles utilisés sur la période et le projet choisis. Il ignore le filtre Modèle.
 Pour chaque modèle : nombre de prompts, tokens moyens par prompt, appels et sortie moyens par prompt, taux de cache, part des prompts signalés, total et part du total. Le plus gourmand par prompt est en orange.
 Les prompts ne sont pas les mêmes d'un modèle à l'autre : la comparaison vaut surtout pour des tâches proches.
-**Voir les prompts** revient à la liste, filtrée sur ce modèle.
+Un clic sur un modèle revient à la liste, filtrée sur ce modèle.
 
 ### Repérage du gaspillage
 
@@ -228,14 +231,15 @@ Sous le texte d'un prompt, des étiquettes orange signalent les gaspillages. Le 
 
 ### Détail d'un prompt
 
-Bouton **Voir plus** ou clic sur un bâton du graphique.
+Clic sur une ligne du tableau ou sur un bâton du graphique.
+**Précédent** et **Suivant** (ou les flèches <kbd>←</kbd> <kbd>→</kbd>) passent au prompt voisin dans la liste filtrée ; **Prompts** (ou <kbd>Échap</kbd>) revient à la liste, à la même position.
 
 <p align="center"><img src="docs/detail.png" alt="Détail d'un prompt" width="600"></p>
 
 - **Points d'attention** : les gaspillages repérés sur ce prompt, avec leur explication.
 - **Ce que le modèle a relu à chaque appel** : Pi renvoie toute la conversation à chaque appel. Les barres montrent la part déjà lue et la part nouvelle. Les hachures signalent une compaction (historique résumé par Pi).
 - **Résultats d'outils les plus lourds** : ceux qui gonflent le contexte des appels suivants.
-- **Déroulé** : vue *Lisible* ou *Technique* (tokens, timing, contenu de la réponse, appels d'outils). Avec le provider logger, la requête JSON complète et la réponse brute sont consultables.
+- **Déroulé** : vue *Lisible* ou *Technique* (tokens, timing, contenu de la réponse, appels d'outils). **Tout déplier** ouvre tous les blocs. Avec le provider logger, la requête JSON complète et la réponse brute sont consultables.
 
 ### Commandes
 
@@ -309,7 +313,7 @@ D'autres emplacements peuvent être déclarés via les clés `extensions` et `sk
 | --- | --- |
 | Barre d'état : « Pi : aucune session » | Lancez au moins un prompt avec `pi`, ou renseignez `piTokenMonitor.sessionsPath`. |
 | Le détail n'affiche pas les requêtes brutes | Installez le provider logger (commande dédiée) puis relancez Pi. Seuls les prompts suivants sont journalisés. |
-| Les chiffres ne se mettent pas à jour | Bouton **Refresh les données** ou commande **relire les sessions**. |
+| Les chiffres ne se mettent pas à jour | Bouton **Actualiser** ou commande **relire les sessions**. |
 | `npm run install-extension` échoue | La commande `code` n'est pas dans le PATH : installez le `.vsix` à la main. |
 
 ---

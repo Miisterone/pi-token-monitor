@@ -51,6 +51,8 @@ let panel;
 let timer;
 const THEMES = ["auto", "light", "dark"];
 const THEME_KEY = "piTokenMonitor.theme";
+/** Préférences d'affichage du tableau de bord (vue, période, tris), validées par le webview à la lecture. */
+const UI_KEY = "piTokenMonitor.ui";
 function savedTheme(context) {
     const stored = context.globalState.get(THEME_KEY);
     return stored && THEMES.includes(stored) ? stored : config().theme;
@@ -340,8 +342,12 @@ function openPanel(context) {
         if (!message || typeof message !== "object")
             return;
         if (message.type === "ready") {
+            panel?.webview.postMessage({ type: "ui", ui: context.globalState.get(UI_KEY) ?? null });
             pushToPanel(store.prompts());
             pushSettings();
+        }
+        if (message.type === "saveUi" && message.ui && typeof message.ui === "object" && JSON.stringify(message.ui).length < 2000) {
+            void context.globalState.update(UI_KEY, message.ui);
         }
         if (message.type === "checkForUpdates")
             void checkUpdateFromPanel(context);
