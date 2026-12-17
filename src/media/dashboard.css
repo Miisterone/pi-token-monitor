@@ -109,6 +109,40 @@ button { cursor: pointer; }
   padding: 5px 12px;
 }
 .ghost:hover { border-color: var(--cache); color: var(--ink); }
+.ghost[aria-expanded="true"] { border-color: var(--ink); color: var(--ink); }
+
+/* Menu Réglages */
+.menu-anchor { position: relative; display: inline-flex; }
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  min-width: 260px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 8px; }
+.menu-label { color: var(--muted); font-size: 12px; }
+.menu-check { justify-content: flex-start; gap: 8px; cursor: pointer; border-radius: 4px; }
+.menu-check:hover { background: var(--wash); color: var(--ink); }
+.menu-check input { margin: 0; accent-color: var(--slate); }
+.menu-rule { border: 0; border-top: 1px solid var(--rule); margin: 6px 0; }
+.menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.menu-item:hover { background: var(--wash); color: var(--ink); }
 
 .filters {
   display: flex;
@@ -393,6 +427,8 @@ pre {
 .top .where { display: block; margin: 4px 0 0; }
   .top-actions { width: 100%; }
   .top .ghost { flex: 1 1 0; }
+  .menu-anchor { flex: 1 1 0; }
+  .menu-anchor .ghost { width: 100%; }
   .filters { gap: 10px 16px; }
   .filters select { flex: 1 1 140px; min-width: 0; }
   .spacer { display: none; }

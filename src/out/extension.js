@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.activate = activate;
 exports.deactivate = deactivate;
+const node_crypto_1 = require("node:crypto");
 const fs = __importStar(require("node:fs"));
 const os = __importStar(require("node:os"));
 const path = __importStar(require("node:path"));
@@ -70,6 +71,9 @@ function compact(value) {
         return `${(value / 1_000).toFixed(value >= 100_000 ? 0 : 1)}k`;
     return String(Math.round(value));
 }
+function plural(count, one, many) {
+    return `${count} ${count > 1 ? many : one}`;
+}
 function startOfToday() {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -97,12 +101,18 @@ function updateStatus(prompts) {
     if (last) {
         tooltip.appendText(`Dernier prompt : ${last.text || "(vide)"}`);
         tooltip.appendMarkdown("\n\n");
-        tooltip.appendMarkdown(`${last.calls} appels au modèle, ${last.toolCalls} outils, ${last.total.toLocaleString("fr-FR")} tokens\n\n`);
+        tooltip.appendMarkdown(`${plural(last.calls, "appel", "appels")} au modèle, ${plural(last.toolCalls, "outil", "outils")}, ${last.total.toLocaleString("fr-FR")} tokens\n\n`);
         tooltip.appendMarkdown(`**Session en cours** : ${session.length} prompt${session.length > 1 ? "s" : ""}, ${sessionTotal.toLocaleString("fr-FR")} tokens, taux de cache ${cacheRate(session)}\n\n`);
     }
     tooltip.appendMarkdown(`**Aujourd'hui** : ${today.length} prompts, ${todayTotal.toLocaleString("fr-FR")} tokens, taux de cache ${cacheRate(today)}\n\n`);
     tooltip.appendMarkdown(`Cliquer pour ouvrir le tableau de bord`);
     statusItem.tooltip = tooltip;
+}
+/** Réglages modifiables depuis le menu du tableau de bord. */
+const PANEL_SETTINGS = ["checkForUpdates"];
+function pushSettings() {
+    const cfg = vscode.workspace.getConfiguration("piTokenMonitor");
+    panel?.webview.postMessage({ type: "settings", settings: { checkForUpdates: cfg.get("checkForUpdates", true) } });
 }
 function pushToPanel(prompts) {
     if (!panel)
@@ -153,10 +163,55 @@ function agentDir() {
 function logFileFor(sessionFile, sessionId) {
     return (0, provider_1.providerLogFile)(sessionFile, sessionId, config().providerLogPath, store.existingDirs);
 }
-async function installLogger(context) {
-    const source = vscode.Uri.joinPath(context.extensionUri, "tools", "provider-logger.ts").fsPath;
+function loggerPaths(context) {
     const targetDir = path.join(agentDir(), "extensions");
-    const target = path.join(targetDir, "provider-logger.ts");
+    return {
+        source: vscode.Uri.joinPath(context.extensionUri, "tools", "provider-logger.ts").fsPath,
+        targetDir,
+        target: path.join(targetDir, "provider-logger.ts"),
+    };
+}
+const LOGGER_DISMISSED_KEY = "piTokenMonitor.loggerUpdateDismissed";
+/** Contenu du fichier sans différences de fins de ligne, ou null s'il est illisible. */
+function readNormalized(file) {
+    try {
+        return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * Si le logger installé dans Pi diffère de celui fourni avec cette version de l'extension, propose de le remplacer.
+ * Rien n'est proposé quand le logger n'est pas installé, ni pour une version du logger déjà écartée.
+ */
+async function checkLoggerUpToDate(context) {
+    const { source, targetDir, target } = loggerPaths(context);
+    const installed = readNormalized(target);
+    const bundled = readNormalized(source);
+    if (installed === null || bundled === null || installed === bundled)
+        return;
+    const fingerprint = (0, node_crypto_1.createHash)("sha256").update(bundled).digest("hex");
+    if (context.globalState.get(LOGGER_DISMISSED_KEY) === fingerprint)
+        return;
+    const choice = await vscode.window.showInformationMessage("Le logger de requêtes installé dans Pi n'est pas celui de cette version de Pi Token Monitor. Le mettre à jour ?", "Mettre à jour", "Ne plus demander pour cette version");
+    if (choice === "Ne plus demander pour cette version") {
+        await context.globalState.update(LOGGER_DISMISSED_KEY, fingerprint);
+        return;
+    }
+    if (choice !== "Mettre à jour")
+        return;
+    try {
+        fs.mkdirSync(targetDir, { recursive: true });
+        fs.copyFileSync(source, target);
+        vscode.window.showInformationMessage(`Logger mis à jour dans ${target}. Relance Pi pour qu'il le recharge.`);
+    }
+    catch (error) {
+        vscode.window.showErrorMessage(`Impossible de mettre à jour le logger dans ${target} : ${error.message}`);
+    }
+}
+async function installLogger(context) {
+    const { source, targetDir, target } = loggerPaths(context);
     const exists = fs.existsSync(target);
     const choice = await vscode.window.showWarningMessage("Installer le logger de requêtes dans Pi ?", {
         modal: true,
@@ -222,8 +277,15 @@ function openPanel(context) {
     panel.webview.onDidReceiveMessage((message) => {
         if (!message || typeof message !== "object")
             return;
-        if (message.type === "ready")
+        if (message.type === "ready") {
             pushToPanel(store.prompts());
+            pushSettings();
+        }
+        if (message.type === "checkForUpdates")
+            void (0, updater_1.checkForUpdate)(context, true);
+        if (message.type === "setSetting" && PANEL_SETTINGS.includes(message.key) && typeof message.value === "boolean") {
+            Promise.resolve(vscode.workspace.getConfiguration("piTokenMonitor").update(message.key, message.value, vscode.ConfigurationTarget.Global)).catch((error) => console.error(`[pi-token-monitor] réglage ${message.key} :`, error));
+        }
         if (message.type === "detail" && validSession(message) && typeof message.entryId === "string") {
             sendDetail(message).catch((error) => console.error("[pi-token-monitor] détail :", error));
         }
@@ -255,6 +317,8 @@ function activate(context) {
             void context.globalState.update(THEME_KEY, config().theme);
             panel?.webview.postMessage({ type: "theme", theme: config().theme });
         }
+        if (PANEL_SETTINGS.some((key) => event.affectsConfiguration(`piTokenMonitor.${key}`)))
+            pushSettings();
         const others = ["sessionsPath", "providerLogPath", "pollIntervalMs"];
         if (!others.some((key) => event.affectsConfiguration(`piTokenMonitor.${key}`)))
             return;
@@ -264,6 +328,7 @@ function activate(context) {
     void tick(true);
     schedule();
     void (0, updater_1.checkForUpdate)(context, false);
+    void checkLoggerUpToDate(context);
 }
 function deactivate() {
     if (timer)

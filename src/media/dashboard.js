@@ -26,10 +26,11 @@
     detail: null,
     requestId: 0,
     flow: (vscode.getState() || {}).flow || "tech",
+    menuOpen: false,
+    settings: { checkForUpdates: true },
   };
 
   const THEMES = { auto: "Auto", light: "Clair", dark: "Sombre" };
-  const NEXT_THEME = { auto: "light", light: "dark", dark: "auto" };
   const theme = () => document.documentElement.dataset.theme || "auto";
 
   const PERIODS = [
@@ -204,8 +205,23 @@
     const where = state.dirs.length ? state.dirs.join(", ") : "aucun dossier de sessions trouvé, voir le réglage piTokenMonitor.sessionsPath";
     return (
       '<div class="top"><div><h1 data-style="display:inline">Tokens Pi</h1>' + (app.dataset.version ? '<span class="version">v' + esc(app.dataset.version) + "</span>" : "") + '<span class="where">' + esc(where) + "</span></div>" +
-      '<span class="top-actions"><button class="ghost" data-action="theme" title="Thème : Auto suit VS Code. Cliquer pour changer.">Thème : ' + THEMES[theme()] + "</button>" +
-      '<button class="ghost" data-action="refresh">Refresh les données</button></span></div>'
+      '<span class="top-actions"><button class="ghost" data-action="refresh">Refresh les données</button>' +
+      '<span class="menu-anchor"><button class="ghost" data-action="menu" aria-haspopup="true" aria-expanded="' + state.menuOpen + '">Réglages</button>' +
+      (state.menuOpen ? settingsMenu() : "") +
+      "</span></span></div>"
+    );
+  }
+
+  function settingsMenu() {
+    return (
+      '<div class="menu" role="menu">' +
+      '<div class="menu-row"><span class="menu-label">Thème</span>' + tabs("theme", Object.entries(THEMES), theme()) + "</div>" +
+      '<label class="menu-row menu-check"><input type="checkbox" data-setting="checkForUpdates"' + (state.settings.checkForUpdates ? " checked" : "") + ">" +
+      "<span>Vérifier les mises à jour chaque jour</span></label>" +
+      '<hr class="menu-rule">' +
+      '<button class="menu-item" role="menuitem" data-action="check-update">Rechercher une mise à jour</button>' +
+      '<button class="menu-item" role="menuitem" data-action="install">Installer le logger de requêtes dans Pi</button>' +
+      "</div>"
     );
   }
 
@@ -969,11 +985,14 @@
     if (!target) return;
     if (target.dataset.open) return open(target.dataset.open);
     if (target.dataset.action === "refresh") return vscode.postMessage({ type: "refresh" });
-    if (target.dataset.action === "theme") {
-      const next = NEXT_THEME[theme()];
-      document.documentElement.dataset.theme = next;
-      vscode.postMessage({ type: "setTheme", theme: next });
+    if (target.dataset.action === "menu") {
+      state.menuOpen = !state.menuOpen;
       return render();
+    }
+    if (target.dataset.action === "check-update") {
+      state.menuOpen = false;
+      render();
+      return vscode.postMessage({ type: "checkForUpdates" });
     }
     if (target.dataset.action === "clear-scope") {
       state.scope = null;
@@ -1006,7 +1025,13 @@
       state.sort = target.dataset.sort;
       return render();
     }
-    if (target.dataset.action === "install") return vscode.postMessage({ type: "installLogger" });
+    if (target.dataset.action === "install") {
+      if (state.menuOpen) {
+        state.menuOpen = false;
+        render();
+      }
+      return vscode.postMessage({ type: "installLogger" });
+    }
     if (target.dataset.raw && state.current) {
       return vscode.postMessage({
         type: "openRaw",
@@ -1026,6 +1051,11 @@
       return target.remove();
     }
     const group = target.closest("[data-tabs]");
+    if (group && group.dataset.tabs === "theme") {
+      document.documentElement.dataset.theme = target.dataset.value;
+      vscode.postMessage({ type: "setTheme", theme: target.dataset.value });
+      return render();
+    }
     if (group) {
       state[group.dataset.tabs] = target.dataset.value;
       if (group.dataset.tabs === "flow") vscode.setState({ ...(vscode.getState() || {}), flow: state.flow });
@@ -1033,7 +1063,28 @@
     }
   });
 
+  // Un clic hors du menu ou la touche Échap le referment.
+  document.addEventListener("click", (e) => {
+    if (state.menuOpen && !e.target.closest(".menu-anchor")) {
+      state.menuOpen = false;
+      render();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.menuOpen) {
+      state.menuOpen = false;
+      render();
+      const button = app.querySelector('[data-action="menu"]');
+      if (button) button.focus();
+    }
+  });
+
   app.addEventListener("change", (e) => {
+    const setting = e.target.dataset && e.target.dataset.setting;
+    if (setting) {
+      state.settings[setting] = e.target.checked;
+      return vscode.postMessage({ type: "setSetting", key: setting, value: e.target.checked });
+    }
     const name = e.target.dataset && e.target.dataset.filter;
     if (!name) return;
     state[name] = e.target.value;
@@ -1054,6 +1105,10 @@
           else requestDetail(fresh);
         }
       }
+    }
+    if (msg.type === "settings") {
+      state.settings = { ...state.settings, ...msg.settings };
+      if (state.menuOpen) render();
     }
     if (msg.type === "theme" && THEMES[msg.theme] && msg.theme !== theme()) {
       document.documentElement.dataset.theme = msg.theme;
