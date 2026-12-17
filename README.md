@@ -137,6 +137,12 @@ Rechargez ensuite VS Code : palette de commandes (`Ctrl+Shift+P`) → **Develope
 
 **Extensions** (`Ctrl+Shift+X`) → menu `...` → **Install from VSIX…** → choisissez le fichier `.vsix`.
 
+### Mises à jour
+
+L'extension n'est pas publiée sur le Marketplace : le bouton **Auto Update** de VS Code n'a donc pas d'effet sur elle.
+À la place, elle vérifie une fois par jour les [releases GitHub](https://github.com/Miisterone/pi-token-monitor/releases) et propose d'installer la nouvelle version (**Mettre à jour**, puis **Recharger**).
+Commande pour vérifier tout de suite : **Pi Token Monitor : rechercher une mise à jour**. Pour désactiver : `piTokenMonitor.checkForUpdates` à `false`.
+
 > **WSL** : si Pi tourne dans WSL et VS Code sous Windows, l'extension détecte automatiquement les sessions côté WSL. Sinon, renseignez `piTokenMonitor.sessionsPath`.
 
 ---
@@ -221,6 +227,7 @@ Bouton **Voir plus** ou clic sur un bâton du graphique.
 | Pi Token Monitor : ouvrir le tableau de bord | Ouvre le tableau de bord |
 | Pi Token Monitor : installer le logger de requêtes dans Pi | Copie `provider-logger.ts` dans `~/.pi/agent/extensions/`. Relancez Pi ensuite. |
 | Pi Token Monitor : relire les sessions | Relit tous les fichiers de session depuis le début |
+| Pi Token Monitor : rechercher une mise à jour | Vérifie tout de suite si une nouvelle release GitHub est disponible |
 
 ---
 
@@ -233,6 +240,7 @@ Bouton **Voir plus** ou clic sur un bâton du graphique.
 | `piTokenMonitor.sessionsPath` | `""` | Dossier des sessions. Vide : `~/.pi/agent/sessions`, avec détection automatique de WSL sous Windows. |
 | `piTokenMonitor.providerLogPath` | `""` | Dossier des logs du provider. Vide : dossier `provider-log` à côté des sessions. |
 | `piTokenMonitor.pollIntervalMs` | `2000` | Intervalle de relecture en ms (minimum 500). |
+| `piTokenMonitor.checkForUpdates` | `true` | Vérifie une fois par jour les releases GitHub et propose d'installer la nouvelle version. |
 
 Exemple dans `settings.json` de VS Code :
 

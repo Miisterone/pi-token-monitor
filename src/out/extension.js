@@ -43,6 +43,7 @@ const provider_1 = require("./provider");
 const sessions_1 = require("./sessions");
 const detail_1 = require("./detail");
 const view_1 = require("./view");
+const updater_1 = require("./updater");
 let store;
 let statusItem;
 let panel;
@@ -249,7 +250,7 @@ function activate(context) {
     statusItem.command = "piTokenMonitor.open";
     statusItem.text = "Pi : lecture…";
     statusItem.show();
-    context.subscriptions.push(statusItem, vscode.commands.registerCommand("piTokenMonitor.open", () => openPanel(context)), vscode.commands.registerCommand("piTokenMonitor.installLogger", () => installLogger(context)), vscode.commands.registerCommand("piTokenMonitor.refresh", reload), vscode.workspace.onDidChangeConfiguration((event) => {
+    context.subscriptions.push(statusItem, vscode.commands.registerCommand("piTokenMonitor.open", () => openPanel(context)), vscode.commands.registerCommand("piTokenMonitor.installLogger", () => installLogger(context)), vscode.commands.registerCommand("piTokenMonitor.refresh", reload), vscode.commands.registerCommand("piTokenMonitor.checkForUpdates", () => (0, updater_1.checkForUpdate)(context, true)), vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration("piTokenMonitor.theme")) {
             void context.globalState.update(THEME_KEY, config().theme);
             panel?.webview.postMessage({ type: "theme", theme: config().theme });
@@ -262,6 +263,7 @@ function activate(context) {
     }), { dispose: () => timer && clearInterval(timer) });
     void tick(true);
     schedule();
+    void (0, updater_1.checkForUpdate)(context, false);
 }
 function deactivate() {
     if (timer)

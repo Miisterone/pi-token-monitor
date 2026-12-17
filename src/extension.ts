@@ -6,6 +6,7 @@ import { providerLogFile, readProviderCalls, readRaw } from "./provider";
 import { candidateSessionDirs, PromptStat, SessionStore } from "./sessions";
 import { readPromptDetail } from "./detail";
 import { dashboardHtml } from "./view";
+import { checkForUpdate } from "./updater";
 
 let store: SessionStore;
 let statusItem: vscode.StatusBarItem;
@@ -245,6 +246,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("piTokenMonitor.open", () => openPanel(context)),
     vscode.commands.registerCommand("piTokenMonitor.installLogger", () => installLogger(context)),
     vscode.commands.registerCommand("piTokenMonitor.refresh", reload),
+    vscode.commands.registerCommand("piTokenMonitor.checkForUpdates", () => checkForUpdate(context, true)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("piTokenMonitor.theme")) {
         void context.globalState.update(THEME_KEY, config().theme);
@@ -260,6 +262,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   void tick(true);
   schedule();
+  void checkForUpdate(context, false);
 }
 
 export function deactivate(): void {
