@@ -3,7 +3,7 @@
 Extension VS Code qui affiche la consommation de tokens de l'agent **Pi**, prompt par prompt.
 Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rien modifier.
 
-![Tableau de bord Pi Token Monitor](docs/dashboard.png)
+<p align="center"><img src="docs/dashboard.png" alt="Tableau de bord Pi Token Monitor" width="300"></p>
 
 ## Sommaire
 
@@ -154,7 +154,7 @@ Commande pour vérifier tout de suite : **Pi Token Monitor : rechercher une mise
 Dès le démarrage de VS Code, la barre d'état affiche les tokens de la session en cours et du jour.
 Le survol montre le dernier prompt et le taux de cache de la session et du jour. Un clic ouvre le tableau de bord.
 
-![Barre d'état](docs/status-bar.png)
+<p align="center"><img src="docs/status-bar.png" alt="Barre d'état" width="600"></p>
 
 ### Tableau de bord
 
@@ -165,6 +165,7 @@ Ouvrez-le par un clic sur la barre d'état ou via la commande **Pi Token Monitor
 - **Filtres** : projet et modèle.
 - **Tri** : plus récents, plus lourds, ou seulement les prompts signalés.
 - **Graphique** : un bâton par prompt (tokens nouveaux / relus depuis le cache). Le plus lourd est en orange. Un clic ouvre le détail.
+- **Réglages** (en haut à droite) : thème, vérification quotidienne des mises à jour, recherche d'une mise à jour et installation du logger de requêtes.
 
 Colonnes du tableau :
 
@@ -213,7 +214,7 @@ Sous le texte d'un prompt, des étiquettes orange signalent les gaspillages. Le 
 
 Bouton **Voir plus** ou clic sur un bâton du graphique.
 
-![Détail d'un prompt](docs/detail.png)
+<p align="center"><img src="docs/detail.png" alt="Détail d'un prompt" width="600"></p>
 
 - **Points d'attention** : les gaspillages repérés sur ce prompt, avec leur explication.
 - **Ce que le modèle a relu à chaque appel** : Pi renvoie toute la conversation à chaque appel. Les barres montrent la part déjà lue et la part nouvelle. Les hachures signalent une compaction (historique résumé par Pi).
@@ -268,7 +269,7 @@ D'autres emplacements peuvent être déclarés via les clés `extensions` et `sk
 
 ### Tools (`tools/`)
 
-- **`provider-logger.ts`** : enregistre les requêtes et réponses brutes du provider en `.jsonl` dans `provider-log` (rétention configurable). Requis pour voir les échanges bruts dans le détail d'un prompt. Installation en un clic avec la commande **installer le logger de requêtes dans Pi**.
+- **`provider-logger.ts`** : enregistre les requêtes et réponses brutes du provider en `.jsonl` dans `provider-log` (rétention configurable). Requis pour voir les échanges bruts dans le détail d'un prompt. Installation en un clic avec la commande **installer le logger de requêtes dans Pi**. Quand une nouvelle version de l'extension apporte un logger modifié, elle propose au démarrage de mettre à jour celui installé dans Pi.
 
   > **Confidentialité** : le logger écrit **en clair** le contenu complet de chaque échange avec le modèle (prompts, code, sorties d'outils, et tout secret que l'agent aurait lu). Les fichiers sont supprimés après 7 jours par défaut.
   >
@@ -278,11 +279,6 @@ D'autres emplacements peuvent être déclarés via les clés `extensions` et `sk
   > | `PI_PROVIDER_LOG_DIR` | Dossier des logs (défaut : `~/.pi/agent/provider-log`). Si vous le changez, renseignez aussi `piTokenMonitor.providerLogPath`. |
   > | `PI_PROVIDER_LOG_STREAM=1` | Conserve aussi chaque événement de stream (fichiers beaucoup plus gros) |
 - **`find-block.ts`** : outil `find_block` qui renvoie uniquement les fonctions, méthodes, classes ou déclarations contenant un mot-clé, avec fichier et lignes. Nécessite `ast-grep` (`npm i -g @ast-grep/cli`).
-- **`fake-session.mjs`** : génère de fausses sessions et logs pour tester le tableau de bord sans consommer de tokens :
-
-  ```bash
-  node tools/fake-session.mjs /tmp/pi-test   # puis piTokenMonitor.sessionsPath = /tmp/pi-test/sessions
-  ```
 
 ### Règles (`skills/`)
 
