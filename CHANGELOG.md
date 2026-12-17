@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### Features
+
+* add a per-session view ([e162bf0](https://github.com/Miisterone/pi-token-monitor/commit/e162bf0757fc7a8223cec6bd24df3411b3028bd3))
+
 ## [0.6.0](https://github.com/Miisterone/pi-token-monitor/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
