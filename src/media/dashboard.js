@@ -52,6 +52,20 @@
     return String(Math.round(v));
   }
 
+  // Taux de cache : part du contexte envoyé au modèle (entrée + cache lu + cache écrit) relue depuis le cache.
+  function cacheRate(list) {
+    const items = Array.isArray(list) ? list : [list];
+    const read = items.reduce((s, p) => s + (p.cacheRead || 0), 0);
+    const sent = items.reduce((s, p) => s + (p.input || 0) + (p.cacheRead || 0) + (p.cacheWrite || 0), 0);
+    return sent ? read / sent : null;
+  }
+
+  const LOW_CACHE = 0.5;
+
+  function pct(rate) {
+    return rate === null ? "—" : Math.round(rate * 100) + " %";
+  }
+
   function plural(n, one, many) {
     return fmt.format(n) + " " + (n > 1 ? many : one);
   }
@@ -123,9 +137,10 @@
       strip
         .map((p) => {
           const cache = Math.min(p.cacheRead || 0, p.total);
+          const rate = cacheRate(p);
           return (
             '<button class="bar' + (heaviest.has(p.id) ? " heavy" : "") + (p.id === activeId ? " current" : "") + '" data-open="' + esc(p.id) +
-            '" title="' + esc(when(p.timestamp) + " : " + fmt.format(p.total) + " tokens (" + fmt.format(cache) + " relus du cache), " + p.calls + " appels\n" + p.text) +
+            '" title="' + esc(when(p.timestamp) + " : " + fmt.format(p.total) + " tokens (" + fmt.format(cache) + " relus du cache, taux de cache " + pct(rate) + "), " + p.calls + " appels\n" + p.text) +
             '" aria-label="' + esc(p.text + ", " + fmt.format(p.total) + " tokens") + '">' +
             '<span class="col" data-style="height:' + Math.max((p.total / max) * 100, 1.5) + '%">' +
             '<span class="fresh" data-style="flex-grow:' + Math.max(p.total - cache, 0) + '"></span>' +
@@ -163,15 +178,17 @@
     const avg = total / list.length;
     const biggest = list.slice(-120).reduce((a, b) => (b.total > a.total ? b : a));
     const heaviest = ribbonHeaviest(list);
-    const cached = list.reduce((s, p) => s + p.cacheRead, 0);
+    const rate = cacheRate(list);
 
     html +=
       '<p class="lead">' + PERIOD_PHRASE[state.period] + ", " + plural(list.length, "prompt a", "prompts ont") +
       " consommé <strong>" + compact(total) + " tokens</strong>, soit " + compact(avg) + " par prompt en moyenne.</p>" +
       '<p class="support">Le plus lourd, <q>' + esc(biggest.text.slice(0, 80) || "sans texte") + "</q>, a pris " +
       compact(biggest.total) + " tokens en " + plural(biggest.calls, "appel", "appels") + " au modèle. " +
-      Math.round((cached / (total || 1)) * 100) + " % des tokens ont été relus depuis le cache" +
-      "." +
+      (rate === null
+        ? "Aucun contexte envoyé au modèle sur cette période."
+        : "Taux de cache : <strong>" + pct(rate) + "</strong> du contexte envoyé au modèle a été relu depuis le cache" +
+          (rate < LOW_CACHE ? ", c'est peu : le provider réutilise mal le début de la conversation." : ".")) +
       "</p>";
 
     html += ribbon(null);
@@ -184,6 +201,7 @@
       '<th class="num hide-sm">Outils<span>read, grep, edit…</span></th>' +
       '<th class="num">Entrée<span>envoyés au modèle</span></th>' +
       '<th class="num hide-sm">Cache<span>relus du cache</span></th>' +
+      '<th class="num">% cache<span>du contexte</span></th>' +
       '<th class="num">Sortie<span>écrits par le modèle</span></th>' +
       '<th class="num">Total</th><th></th>' +
       "</tr></thead><tbody>" +
@@ -198,6 +216,7 @@
             '<td class="num hide-sm">' + p.toolCalls + "</td>" +
             '<td class="num" data-label="Entrée">' + fmt.format(p.input) + "</td>" +
             '<td class="num hide-sm">' + fmt.format(p.cacheRead) + "</td>" +
+            cacheCell(p) +
             '<td class="num" data-label="Sortie">' + fmt.format(p.output) + "</td>" +
             '<td class="num total">' + fmt.format(p.total) + "</td>" +
             '<td><button class="more" data-open="' + esc(p.id) + '">Voir plus</button></td>' +
@@ -207,6 +226,15 @@
       "</tbody></table></div>";
 
     app.innerHTML = html;
+  }
+
+  function cacheCell(p) {
+    const rate = cacheRate(p);
+    const low = rate !== null && rate < LOW_CACHE;
+    return (
+      '<td class="num rate' + (low ? " low" : "") + '" data-label="% cache"' +
+      (low ? ' title="Moins de la moitié du contexte a été relue depuis le cache"' : "") + ">" + pct(rate) + "</td>"
+    );
   }
 
   function cutNote(shown, full) {
@@ -236,7 +264,7 @@
       '<p class="meta-line">Envoyé ' + (when(d.timestamp).includes(",") ? "le " : "à ") + when(d.timestamp) +
       " dans " + esc(p.project) + (p.model ? " avec " + esc(p.model) : "") + ". " +
       plural(calls.length, "appel", "appels") + " au modèle, " + plural(totalTools, "outil utilisé", "outils utilisés") +
-      ", " + fmt.format(p.total) + " tokens au total" + (p.cost ? ", " + p.cost.toFixed(4) + " $" : "") + ".</p>";
+      ", " + fmt.format(p.total) + " tokens au total" + (cacheRate(p) !== null ? ", taux de cache " + pct(cacheRate(p)) : "") + ".</p>";
 
     if (d.providerLog && d.providerLog.matched === 0 && calls.length) {
       html +=

@@ -42,6 +42,13 @@ function startOfToday(): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
 
+/** Part du contexte envoyé au modèle (entrée + cache lu + cache écrit) relue depuis le cache. */
+function cacheRate(prompts: PromptStat[]): string {
+  const read = prompts.reduce((sum, p) => sum + p.cacheRead, 0);
+  const sent = prompts.reduce((sum, p) => sum + p.input + p.cacheRead + p.cacheWrite, 0);
+  return sent ? `${Math.round((read / sent) * 100)} %` : "—";
+}
+
 function updateStatus(prompts: PromptStat[]): void {
   const dirs = store.existingDirs;
   if (dirs.length === 0) {
@@ -63,10 +70,10 @@ function updateStatus(prompts: PromptStat[]): void {
       `${last.calls} appels au modèle, ${last.toolCalls} outils, ${last.total.toLocaleString("fr-FR")} tokens\n\n`,
     );
     tooltip.appendMarkdown(
-      `**Session en cours** : ${session.length} prompt${session.length > 1 ? "s" : ""}, ${sessionTotal.toLocaleString("fr-FR")} tokens\n\n`,
+      `**Session en cours** : ${session.length} prompt${session.length > 1 ? "s" : ""}, ${sessionTotal.toLocaleString("fr-FR")} tokens, taux de cache ${cacheRate(session)}\n\n`,
     );
   }
-  tooltip.appendMarkdown(`**Aujourd'hui** : ${today.length} prompts, ${todayTotal.toLocaleString("fr-FR")} tokens\n\n`);
+  tooltip.appendMarkdown(`**Aujourd'hui** : ${today.length} prompts, ${todayTotal.toLocaleString("fr-FR")} tokens, taux de cache ${cacheRate(today)}\n\n`);
   tooltip.appendMarkdown(`Cliquer pour ouvrir le tableau de bord`);
   statusItem.tooltip = tooltip;
 }

@@ -219,6 +219,7 @@ td.what .meta { font-size: 12px; color: var(--muted); overflow: hidden; text-ove
   thead th span { display: none; }
 }
 td.total { color: var(--ink); font-weight: 600; }
+td.rate.low { color: var(--heavy); }
 
 .more {
   background: none;

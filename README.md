@@ -22,7 +22,7 @@ Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rie
 
 | | |
 | --- | --- |
-| **Tableau de bord** | Tokens par prompt (entrée, cache, sortie, total), nombre d'appels au modèle et d'outils, filtres par période, projet et modèle. |
+| **Tableau de bord** | Tokens par prompt (entrée, cache, sortie, total), taux de cache, nombre d'appels au modèle et d'outils, filtres par période, projet et modèle. |
 | **Détail d'un prompt** | Ce que le modèle a relu à chaque appel, résultats d'outils les plus lourds, compactions, changements de modèle, coût. |
 | **Requêtes brutes** | Avec le [provider logger](#tools-tools), requêtes et réponses du provider visibles dans le détail. |
 | **Barre d'état** | Tokens de la session en cours et du jour. Un clic ouvre le tableau de bord. |
@@ -142,7 +142,7 @@ Rechargez ensuite VS Code : palette de commandes (`Ctrl+Shift+P`) → **Develope
 ### Barre d'état
 
 Dès le démarrage de VS Code, la barre d'état affiche les tokens de la session en cours et du jour.
-Le survol montre le dernier prompt, un clic ouvre le tableau de bord.
+Le survol montre le dernier prompt et le taux de cache de la session et du jour. Un clic ouvre le tableau de bord.
 
 ![Barre d'état](docs/status-bar.png)
 
@@ -163,6 +163,7 @@ Colonnes du tableau :
 | Outils | Outils utilisés (read, grep, edit…) |
 | Entrée | Tokens envoyés au modèle hors cache |
 | Cache | Tokens relus depuis le cache |
+| % cache | Taux de cache : part du contexte envoyé au modèle (entrée + cache) relue depuis le cache. En orange sous 50 %. |
 | Sortie | Tokens écrits par le modèle |
 | Total | Somme des trois |
 
