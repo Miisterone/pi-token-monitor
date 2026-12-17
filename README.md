@@ -3,7 +3,7 @@
 Extension VS Code qui affiche la consommation de tokens de l'agent **Pi**, prompt par prompt.
 Elle lit les sessions enregistrées par Pi dans `~/.pi/agent/sessions`, sans rien modifier.
 
-<p align="center"><img src="docs/dashboard.png" alt="Tableau de bord Pi Token Monitor" width="300"></p>
+<p align="center"><img src="docs/dashboard.png" alt="Tableau de bord Pi Token Monitor" width="600"></p>
 
 ## Sommaire
 
